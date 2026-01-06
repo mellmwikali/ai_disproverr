@@ -1,6 +1,6 @@
 from django.apps import AppConfig
 # import torch
-# import os
+import os
 # from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
 
@@ -10,9 +10,10 @@ class TextClassifierConfig(AppConfig):
     # tokenizer = None
 
     def ready(self):
-        # Load model once when Django starts
-        from .load_models import load_model
-        load_model()
+        if os.environ.get('RUN_MAIN'):
+            # Load model once when Django starts
+            from .load_models import load_model
+            load_model()
 
     # def ready(self):
     #     # prevent double-loading during runserver

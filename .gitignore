@@ -1,5 +1,7 @@
 .venv/
 final_models/*
 final_models.rar
-disprover/__pycache__
+disprover/__pycache__/*
 text_classifier/__pycache__/*
+finetuned_models/*
+db.sqlite3

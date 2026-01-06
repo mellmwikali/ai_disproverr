@@ -5,7 +5,7 @@ from .load_models import tokenizer, model, device, LABEL_NAMES, MAX_LENGTH, load
 from django.views.decorators.csrf import csrf_exempt
 # from .apps import TextClassifierConfig
 
-LABEL_NAMES = {0: "human", 1: "ai_generated"}
+# LABEL_NAMES = {0: "human", 1: "ai_generated"}
 
 # Create your views here.
 @csrf_exempt
@@ -13,13 +13,10 @@ def classify_text_api(request):
     if request.method != "POST":
         return HttpResponseBadRequest("POST required")
     
-    
     try:
         text = json.loads(request.body)["text"]
     except (json.JSONDecodeError, KeyError):
         return HttpResponseBadRequest("Invalid JSON. Expected: {'text': '...'}")
-
-    load_model()    # heavy load only on the first request
     
     # Tokenize using loaded tokenizer
     encoding = tokenizer(

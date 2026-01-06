@@ -9,6 +9,11 @@ class TextClassifierConfig(AppConfig):
     # model = None
     # tokenizer = None
 
+    def ready(self):
+        # Load model once when Django starts
+        from .load_models import load_model
+        load_model()
+
     # def ready(self):
     #     # prevent double-loading during runserver
     #     if os.environ.get('RUN_MAIN') == 'true':

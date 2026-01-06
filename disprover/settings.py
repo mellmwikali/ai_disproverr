@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'text_classifier.apps.TextClassifierConfig',
+    'image_classifier.apps.ImageClassifierConfig',
 ]
 
 MIDDLEWARE = [

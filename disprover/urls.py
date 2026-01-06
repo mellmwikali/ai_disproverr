@@ -21,7 +21,8 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('text_classifier.urls')),
+    path('api_text/', include('text_classifier.urls')),
+    path('api_image/', include('image_classifier.urls')),
 ]
 
 # serve media files in development only

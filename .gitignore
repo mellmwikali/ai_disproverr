@@ -5,3 +5,6 @@ disprover/__pycache__/*
 text_classifier/__pycache__/*
 finetuned_models/*
 db.sqlite3
+text_classifier/__pycache__/*
+image_classifier/__pycache__/*
+image_classifier/migrations/__pycache__/*

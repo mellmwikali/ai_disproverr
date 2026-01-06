@@ -38,8 +38,6 @@ def load_model():
     """Load tokenizer and model"""
     global tokenizer, model, device
 
-    if model is not None and tokenizer is not None:
-        return # already loaded, do nothing
     
     # Set device (GPU if available, otherwise CPU)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -49,6 +47,10 @@ def load_model():
     tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
     # load model
     model = AutoModelForSequenceClassification.from_pretrained(MODEL_DIR)
+
+    if model is not None and tokenizer is not None:
+        return # already loaded, do nothing
+
     model.to(device)
     model.eval() # inference mode
 

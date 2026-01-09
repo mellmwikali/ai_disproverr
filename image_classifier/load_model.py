@@ -18,15 +18,16 @@ transform = None
 LABEL_NAMES = {0: "human", 1: "ai_generated"}
 
 
+
 def load_image_model():
     global model, device, transform
 
     active_config = ImageModelConfig.objects.get(is_active=True)
-    model_path = BASE_DIR / "final_models" / "image_model" / "best_ai_detector_model.pth"
-    config_path = BASE_DIR / active_config.model_path
+    config_path = BASE_DIR / active_config.config_path
+    model_path = BASE_DIR / active_config.model_path
 
-    # print(model_path)
-    # print(config_path)
+    print(f"Model path is: {model_path}")
+    print(f"Config path is: {config_path}")
 
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 

@@ -89,9 +89,19 @@ BASE_DIR = Path(settings.BASE_DIR)
 #     )
 
 class TrainingConfigForm(forms.Form):
-    batch_size = forms.IntegerField(initial=16, min_value=1, max_value=128)
-    learning_rate = forms.CharField(max_length=20, initial="1e-4")
-    epochs = forms.IntegerField(initial=5, min_value=1, max_value=50)
+    batch_size = forms.IntegerField(initial=16, min_value=1, max_value=128, label="Batch Size")
+    learning_rate = forms.CharField(max_length=20, initial="1e-4", label="Learning Rate")
+    epochs = forms.IntegerField(initial=5, min_value=1, max_value=50, label="Epochs")
+
+class ImageModelConfigForm(forms.ModelForm):
+    config_name = forms.CharField(disabled=True, required=False)
+    config_batch_size = forms.IntegerField(disabled=True, required=False)
+    config_learning_rate = forms.CharField(disabled=True, max_length=20, required=False)
+    config_epochs = forms.IntegerField(disabled=True, required=False)
+
+    class Meta:
+        model = ImageModelConfig
+        fields = '__all__'
 
 @admin.register(ImageDataset)
 class ImageDatasetAdmin(admin.ModelAdmin):
@@ -103,49 +113,84 @@ class ImageModelConfigAdmin(admin.ModelAdmin):
     list_display = ("name", "model_path", "is_active", "created_at")
     list_filter = ("is_active", "created_at")
     
-    readonly_fields = ['config_summary']
+    form = ImageModelConfigForm
+    readonly_fields = ['config_name', 'config_batch_size', 'config_learning_rate', 'config_epochs']
 
     def has_add_permission(self, request): return False
     def has_change_permission(self, request, obj=None): return False
     def has_delete_permission(self, request, obj=None): return False
 
-    def config_summary(self, obj):
-        """Display config.json contents as READ-ONLY"""
-        try:
-            config_path = BASE_DIR / "final_models" / "image_model"/ obj.config_path
-            config = json.loads(config_path.read_text())
-            return f"""
-                <strong>Name:</strong>{config.get('name', 'N/A')}<br/>
-                <strong>Batch Size:</strong>{config.get('batch_size', 'N/A')}<br/>
-                <strong>LR:</strong>{config.get('learning_rate', 'N/A')}<br/>
-                <strong>Epochs</strong>{config.get('epochs', 'N/A')}>br/>
-            """
-        except:
-            return "Config not found"
-    config_summary.short_description = 'Training Config (read-only)'
-    config_summary.allow_tags = True
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
 
+        if obj:
+            try:
+                config_path = BASE_DIR / obj.config_path
+                config = json.loads(config_path.read_text())
+
+                # populate readonly fields from config.json
+                form.base_fields['config_name'].initial = config.get('name', 'N/A')
+                form.base_fields['config_batch_size'].initial = config.get('batch_size', 'N/A')
+                form.base_fields['config_learning_rate'].initial = config.get('learning_rate', 'N/A')
+                form.base_fields['config_epochs'].initial = config.get('epochs', 'N/A')
+            except:
+                pass
+        
+        return form
+    
     def changelist_view(self, request, extra_context=None):
-        # Training config form (writes to active.json)
-        if request.method == "POST" and "_save_training_config" in request.POST:
+        # Training config form (active.json)
+        if request.method == 'POST' and '_save_training_config' in request.POST:
             form = TrainingConfigForm(request.POST)
             if form.is_valid():
                 (BASE_DIR / "image_classifier" / "config" / "active.json").write_text(
-                    json.dumps(form.cleaned_Data, indent=2)
+                    json.dumps(form.cleaned_data, indent=2)
                 )
-                messages.success(request, "Training config saved to active.json")
-                return redirect(reverse('admin:image_classifier_imagemodelconfig_changelist'))
+                messages.success(request, "Training Config saved!")
+                return redirect(reverse('admin:ai_disprover_image_classfier_changelist'))
         
-        try:
-            active_path = BASE_DIR / "image_classifier" / "config" / "active.json"
-            training_config = json.loads(active_path.read_text())
-        except:
-            training_config = {}
-        form = TrainingConfigForm(initial=training_config)
-
+        training_form = TrainingConfigForm()
         extra_context = extra_context or {}
-        extra_context.update({
-            'training_form': form,
-            'current_training_config': training_config,
-        })
+        extra_context['training_form'] = training_form
         return super().changelist_view(request, extra_context)
+
+    # def config_summary(self, obj):
+    #     """Display config.json contents as READ-ONLY"""
+    #     try:
+    #         config_path = BASE_DIR / obj.config_path
+    #         config = json.loads(config_path.read_text())
+    #         return f"""
+    #             <strong>Name:</strong>{config.get('name', 'N/A')}<br/>
+    #             <strong>Batch Size:</strong>{config.get('batch_size', 'N/A')}<br/>
+    #             <strong>LR:</strong>{config.get('learning_rate', 'N/A')}<br/>
+    #             <strong>Epochs: </strong>{config.get('epochs', 'N/A')}<br/>
+    #         """
+    #     except:
+    #         return "Config not found"
+    # config_summary.short_description = 'Training Config (read-only)'
+    # config_summary.allow_tags = True
+
+    # def changelist_view(self, request, extra_context=None):
+    #     # Training config form (writes to active.json)
+    #     if request.method == "POST" and "_save_training_config" in request.POST:
+    #         form = TrainingConfigForm(request.POST)
+    #         if form.is_valid():
+    #             (BASE_DIR / "image_classifier" / "config" / "active.json").write_text(
+    #                 json.dumps(form.cleaned_Data, indent=2)
+    #             )
+    #             messages.success(request, "Training config saved to active.json")
+    #             return redirect(reverse('admin:image_classifier_imagemodelconfig_changelist'))
+        
+    #     try:
+    #         active_path = BASE_DIR / "image_classifier" / "config" / "active.json"
+    #         training_config = json.loads(active_path.read_text())
+    #     except:
+    #         training_config = {}
+    #     form = TrainingConfigForm(initial=training_config)
+
+    #     extra_context = extra_context or {}
+    #     extra_context.update({
+    #         'training_form': form,
+    #         'current_training_config': training_config,
+    #     })
+    #     return super().changelist_view(request, extra_context)

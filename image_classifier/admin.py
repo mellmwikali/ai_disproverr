@@ -101,7 +101,7 @@ class ImageModelConfigForm(forms.ModelForm):
 
     class Meta:
         model = ImageModelConfig
-        fields = '__all__'
+        fields = ['name', 'is_active']
 
 @admin.register(ImageDataset)
 class ImageDatasetAdmin(admin.ModelAdmin):
@@ -110,14 +110,50 @@ class ImageDatasetAdmin(admin.ModelAdmin):
 
 @admin.register(ImageModelConfig)
 class ImageModelConfigAdmin(admin.ModelAdmin):
-    list_display = ("name", "model_path", "is_active", "created_at")
+    list_display = ("name", "is_active", "created_at")
     list_filter = ("is_active", "created_at")
     
     form = ImageModelConfigForm
-    readonly_fields = ['config_name', 'config_batch_size', 'config_learning_rate', 'config_epochs']
+    readonly_fields = ['name', 'config_path', 'config_name', 'config_batch_size', 'config_learning_rate', 'config_epochs']
+
+    def config_name(self, obj):
+        try:
+            config_path = BASE_DIR / obj.config_path
+            config = json.loads(config_path.read_text())
+            return config.get('name', 'N/A')
+        except Exception as e:
+            return 'N/A'
+    config_name.short_decription = 'Config Name'
+
+    def config_batch_size(self, obj):
+        try:
+            config_path = BASE_DIR / obj.config_path
+            config = json.loads(config_path.read_text())
+            return config.get('batch_size', 'N/A')
+        except Exception as e:
+            return 'N/A'
+    config_batch_size.short_description = 'Config Batch Size'
+
+    def config_learning_rate(self, obj):
+        try:
+            config_path = BASE_DIR / obj.config_path
+            config = json.loads(config_path.read_text())
+            return config.get('learning_rate', 'N/A')
+        except Exception as e:
+            return 'N/A'
+    config_learning_rate.short_description = 'Config Learning Rate'
+        
+    def config_epochs(self, obj):
+        try:
+            config_path = BASE_DIR / obj.config_path
+            config = json.loads(config_path.read_text())
+            return config.get('epochs', 'N/A')
+        except Exception as e:
+            return 'N/A'
+    config_epochs.short_description = 'Config Epochs'
 
     def has_add_permission(self, request): return False
-    def has_change_permission(self, request, obj=None): return False
+    def has_change_permission(self, request, obj=None): return True
     def has_delete_permission(self, request, obj=None): return False
 
     def get_form(self, request, obj=None, **kwargs):
@@ -133,26 +169,59 @@ class ImageModelConfigAdmin(admin.ModelAdmin):
                 form.base_fields['config_batch_size'].initial = config.get('batch_size', 'N/A')
                 form.base_fields['config_learning_rate'].initial = config.get('learning_rate', 'N/A')
                 form.base_fields['config_epochs'].initial = config.get('epochs', 'N/A')
-            except:
-                pass
+            except Exception as e:
+                print(f"An error occurred in the get_form for this model. {e}")
         
         return form
     
     def changelist_view(self, request, extra_context=None):
-        # Training config form (active.json)
-        if request.method == 'POST' and '_save_training_config' in request.POST:
+        default_config = {}
+        try:
+            default_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+            default_config = json.loads(default_path.read_text())
+        except Exception as e:
+            default_config = {
+                "batch_size": 32, "learning_rate": "1e-4", "epochs": 10
+            }
+        
+        if request.method == "POST":
             form = TrainingConfigForm(request.POST)
             if form.is_valid():
-                (BASE_DIR / "image_classifier" / "config" / "active.json").write_text(
-                    json.dumps(form.cleaned_data, indent=2)
-                )
-                messages.success(request, "Training Config saved!")
-                return redirect(reverse('admin:ai_disprover_image_classfier_changelist'))
+                active_path = BASE_DIR / "image_classifier" / "config" / "active.json"
+                active_path.write_text(json.dumps(form.cleaned_data, indent=2))
+                messages.success(request, "Training config saved to active.json!")
+                return redirect('.')
+        else:
+            # write existing active.json or use original config.json as default
+            try:
+                active_path = BASE_DIR / "image_classifier" / "config" / "active.json"
+                current_config = json.loads(active_path.read_text())
+                form = TrainingConfigForm(initial=current_config)
+            except:
+                form = TrainingConfigForm(initial=default_config)
         
-        training_form = TrainingConfigForm()
         extra_context = extra_context or {}
-        extra_context['training_form'] = training_form
+        extra_context.update({
+            'training_form': form,
+            'source_config': 'Original config.json' if default_path.exists() else 'Hardcoded defaults'
+        })
         return super().changelist_view(request, extra_context)
+    
+    # def changelist_view(self, request, extra_context=None):
+    #     # Training config form (active.json)
+    #     if request.method == 'POST' and '_save_training_config' in request.POST:
+    #         form = TrainingConfigForm(request.POST)
+    #         if form.is_valid():
+    #             (BASE_DIR / "image_classifier" / "config" / "active.json").write_text(
+    #                 json.dumps(form.cleaned_data, indent=2)
+    #             )
+    #             messages.success(request, "Training Config saved!")
+    #             return redirect(reverse('admin:image_classifier_imagemodelconfig_changelist'))
+        
+    #     training_form = TrainingConfigForm()
+    #     extra_context = extra_context or {}
+    #     extra_context['training_form'] = training_form
+    #     return super().changelist_view(request, extra_context)
 
     # def config_summary(self, obj):
     #     """Display config.json contents as READ-ONLY"""

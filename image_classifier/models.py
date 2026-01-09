@@ -15,6 +15,7 @@ class ImageModelConfig(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        verbose_name_plural = "Image Model Configs"
     
     def __str__(self):
         return f"{self.name} ({'ACTIVE' if self.is_active else 'inactive'})"

@@ -132,19 +132,21 @@ class ImageModelConfigAdmin(admin.ModelAdmin):
     #     return TrainingConfigForm
 
     def get_form(self, request, obj=None, **kwargs):
-        form = super().get_form(request, obj, **kwargs)
+        # form = super().get_form(request, obj, **kwargs)
+        class DynamicTrainingConfigForm(TrainingConfigForm):
+            pass
 
         # Set initial values from original config.json
         orig_path = BASE_DIR / "final_models" / "image_model" / "config.json"
         try:
             orig_config = json.loads(orig_path.read_text())
-            form.base_fields['batch_size'].initial = orig_config.get('batch_size', 16)
-            form.base_fields['learning_rate'].initial = orig_config.get('learning_rate', '1e-4')
-            form.base_fields['epochs'].initial = orig_config.get('epochs', 5)
+            DynamicTrainingConfigForm.base_fields['batch_size'].initial = orig_config.get('batch_size', 16)
+            DynamicTrainingConfigForm.base_fields['learning_rate'].initial = orig_config.get('learning_rate', '1e-4')
+            DynamicTrainingConfigForm.base_fields['epochs'].initial = orig_config.get('epochs', 5)
         except:
             pass
     
-        return form
+        return DynamicTrainingConfigForm
     
     def save_model(self, request, obj, form, change):
         was_active = obj.is_active if change else False
@@ -180,8 +182,8 @@ class ImageModelConfigAdmin(admin.ModelAdmin):
 
             # Required model fields
             obj.name = form.cleaned_data['name']
-            obj.config_path = "active.json"
-            obj.model_path = "pending_retrain"
+            obj.config_path = str(BASE_DIR / "final_models" / "image_model" / "config" / "config.json")
+            obj.model_path = str(BASE_DIR / "final_models" / "image_model" / "config" / "best_ai_detector_model.pth")
 
             messages.success(request, f"'{obj.name}' merged & saved to active.json!")
         
@@ -302,7 +304,7 @@ class ImageModelConfigAdmin(admin.ModelAdmin):
                     'learning_rate': form.cleaned_data['learning_rate'],
                     'epochs': form.cleaned_data['epochs'],
                 }
-                active_path.write_texxt(json.dumps(config_data, indent=2))
+                active_path.write_text(json.dumps(config_data, indent=2))
                 messages.success(request, f"'{form.cleaned_data['name']}' saved to active.json!")
                 return redirect('.')
             

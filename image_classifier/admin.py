@@ -182,8 +182,8 @@ class ImageModelConfigAdmin(admin.ModelAdmin):
 
             # Required model fields
             obj.name = form.cleaned_data['name']
-            obj.config_path = str(BASE_DIR / "final_models" / "image_model" / "config" / "config.json")
-            obj.model_path = str(BASE_DIR / "final_models" / "image_model" / "config" / "best_ai_detector_model.pth")
+            obj.config_path = str(BASE_DIR / "final_models" / "image_model" / "config.json")
+            obj.model_path = str(BASE_DIR / "final_models" / "image_model" / "best_ai_detector_model.pth")
 
             messages.success(request, f"'{obj.name}' merged & saved to active.json!")
         

@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.conf import settings
 from pathlib import Path
 import json
-from .models import ImageModelConfig, ImageDataset
+from .models import OriginalModel, TrainingConfig, ImageDataset
 import datetime
 from django import forms
 from django.http import HttpResponseRedirect
@@ -12,6 +12,104 @@ from django.template.response import TemplateResponse
 
 # Register your models here.
 BASE_DIR = Path(settings.BASE_DIR)
+
+class TrainingHyperparamsForm(forms.Form):
+    name = forms.CharField(max_length=100, label="Config Name")
+    batch_size = forms.IntegerField(initial=32, min_value=1, max_value=128)
+    learning_rate = forms.CharField(max_length=20, initial="1e-4")
+    epochs = forms.IntegerField(initial=10, min_value=1, max_value=50)
+
+@admin.register(OriginalModel)
+class OriginalModelAdmin(admin.ModelAdmin):
+    """uneditable baseline config display"""
+    readonly_fields = ['model_path_display', 'config_display']
+
+    def has_add_permission(self, request):
+        return False
+    
+    def model_path_display(self, obj):
+        return f"{obj.model_path}"
+    model_path_display.short_description = "Model File"
+
+    def config_display(self, obj):
+        try:
+            config_path = BASE_DIR / obj.config_path
+            config = json.loads(config_path.read_text())
+            return f"""
+                <strong>Baseline Config (from original training):</strong><br>
+                - Batch Size: {config.get('batch_size', 'N/A')}<br>
+                - Learning Rate: {config.get('learning_rate', 'N/A')}<br>
+                - Epochs: {config.get('epochs', 'N/A')}
+            """
+        except:
+            return "Config.json not found"
+    config_display.short_description = "Original Training Config"
+    config_display.allow_tags = True
+
+@admin.register(TrainingConfig)
+class TrainingConfigAdmin(admin.ModelAdmin):
+    list_display = ['name', 'is_active', 'config_summary', 'created_at']
+    list_filter = ['is_active', 'created_at']
+
+    def get_form(self, request, obj=None, **kwargs):
+        if obj is None:
+            # Load baseline defaults
+            baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+            try:
+                baseline = json.loads(baseline_path.read_text())
+                initial = {
+                    'batch_size': baseline.get('batch_size', 32),
+                    'learning_rate' : baseline.get('learning_rate', '1e-4'),
+                    'epochs': baseline.get('epochs', 10),
+                }
+            except:
+                initial = {}
+            kwargs['initial'] = initial
+        return super().get_form(request, obj, **kwargs)
+    
+    def save_model(self, request, obj, form, change):
+        if not change:
+            baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+            try:
+                base_config = json.loads(baseline_path.read_text())
+            except:
+                base_config = {}
+            
+            # 2. Override ONLY Hyperparams
+            hyperparams = {
+                'batch_size': form.cleaned_data['batch_size'],
+                'learning_rate': form.cleaned_data['learning_rate'],
+                'epochs': form.cleaned_data['epochs'],
+            }
+            base_config.update(hyperparams)
+            base_config['name'] = form.cleaned_data['name']
+
+            # 3. Save to Unique config file
+            config_dir = BASE_DIR / "imaage_classifier" / "config"
+            config_file = config_dir / "active.json"
+
+            config_file.write_text(json.dumps(base_config, indent=2))
+            obj.config_file = str(config_file)
+
+            messages.success(request, f"'{obj.name}' saved -> {config_file}")
+        
+        super().save_model(request, obj, form, change)
+    
+    def config_summary(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_file).read_text())
+            return f"B:{config['batch_size']} | LR:{config['learning_rate']} | E{config['epochs']}"
+        except:
+            return "Config missing"
+    config_summary.short_description = "Hyperparameters"
+
+    def response_change(self, request, obj):
+        if obj.is_active:
+            TrainingConfig.objects.filter(is_active=True).exclude(id=obj.id).update(is_active=False)
+            messages.success(request, f"'{obj.name}' is onow ACTIVE")
+        return super().response_change(request, obj)
+
+# class TrainingHyperparamsForm(forms.Form):
 
 # class RetrainConfigForm(forms.Form):
 #     batch_size = forms.IntegerField(
@@ -89,261 +187,261 @@ BASE_DIR = Path(settings.BASE_DIR)
 #         f"Image config '{active_config.name}' set as ACTIVE.",
 #     )
 
-class TrainingConfigForm(forms.ModelForm):
-    batch_size = forms.IntegerField(initial=16, min_value=1, max_value=128, label="Batch Size")
-    learning_rate = forms.CharField(max_length=20, initial="1e-4", label="Learning Rate")
-    epochs = forms.IntegerField(initial=5, min_value=1, max_value=50, label="Epochs")
+# class TrainingConfigForm(forms.ModelForm):
+#     batch_size = forms.IntegerField(initial=16, min_value=1, max_value=128, label="Batch Size")
+#     learning_rate = forms.CharField(max_length=20, initial="1e-4", label="Learning Rate")
+#     epochs = forms.IntegerField(initial=5, min_value=1, max_value=50, label="Epochs")
 
-    class Meta:
-        model = ImageModelConfig
-        fields = ['name']
-        widgets = {
-            'name': forms.TextInput(attrs={'placeholder': 'Fast Training v2'}),
-            # 'config_path': forms.HiddenInput(),
-            # 'model_path': forms.HiddenInput(),
-        }
+#     class Meta:
+#         model = ImageModelConfig
+#         fields = ['name']
+#         widgets = {
+#             'name': forms.TextInput(attrs={'placeholder': 'Fast Training v2'}),
+#             # 'config_path': forms.HiddenInput(),
+#             # 'model_path': forms.HiddenInput(),
+#         }
 
-    def __init__(self, *args, **kwargs):
-        instance = kwargs.pop('instance', None)
-        super().__init__(*args, **kwargs)
+#     def __init__(self, *args, **kwargs):
+#         instance = kwargs.pop('instance', None)
+#         super().__init__(*args, **kwargs)
 
-        # Make form fields readonly when editing existing config
-        if instance:
-            for field in self.fields.values():
-                field.widget.attrs['readonly'] = True
-                field.disabled = True
-                # field.required = False
+#         # Make form fields readonly when editing existing config
+#         if instance:
+#             for field in self.fields.values():
+#                 field.widget.attrs['readonly'] = True
+#                 field.disabled = True
+#                 # field.required = False
     
-    def has_changed(self):
-        """Prevent saving when editing readonly existing conigs"""
-        if self.instance:
-            return False
-        return super().has_changed()
+#     def has_changed(self):
+#         """Prevent saving when editing readonly existing conigs"""
+#         if self.instance:
+#             return False
+#         return super().has_changed()
 
 
-@admin.register(ImageModelConfig)
-class ImageModelConfigAdmin(admin.ModelAdmin):
-    list_display = ['name', 'is_active', 'created_at']
-    list_filter = ['is_active', 'created_at']
-    exclude = ['model_path', 'config_path']
+# @admin.register(ImageModelConfig)
+# class ImageModelConfigAdmin(admin.ModelAdmin):
+#     list_display = ['name', 'is_active', 'created_at']
+#     list_filter = ['is_active', 'created_at']
+#     exclude = ['model_path', 'config_path']
 
-    # def get_form(self, request, obj=None, **kwargs):
-    #     """Single form handles both ADD (editable) and CHANGE (readonly)"""
-    #     return TrainingConfigForm
+#     # def get_form(self, request, obj=None, **kwargs):
+#     #     """Single form handles both ADD (editable) and CHANGE (readonly)"""
+#     #     return TrainingConfigForm
 
-    def get_form(self, request, obj=None, **kwargs):
-        # form = super().get_form(request, obj, **kwargs)
-        class DynamicTrainingConfigForm(TrainingConfigForm):
-            pass
+#     def get_form(self, request, obj=None, **kwargs):
+#         # form = super().get_form(request, obj, **kwargs)
+#         class DynamicTrainingConfigForm(TrainingConfigForm):
+#             pass
 
-        # Set initial values from original config.json
-        orig_path = BASE_DIR / "final_models" / "image_model" / "config.json"
-        try:
-            orig_config = json.loads(orig_path.read_text())
-            DynamicTrainingConfigForm.base_fields['batch_size'].initial = orig_config.get('batch_size', 16)
-            DynamicTrainingConfigForm.base_fields['learning_rate'].initial = orig_config.get('learning_rate', '1e-4')
-            DynamicTrainingConfigForm.base_fields['epochs'].initial = orig_config.get('epochs', 5)
-        except:
-            pass
+#         # Set initial values from original config.json
+#         orig_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+#         try:
+#             orig_config = json.loads(orig_path.read_text())
+#             DynamicTrainingConfigForm.base_fields['batch_size'].initial = orig_config.get('batch_size', 16)
+#             DynamicTrainingConfigForm.base_fields['learning_rate'].initial = orig_config.get('learning_rate', '1e-4')
+#             DynamicTrainingConfigForm.base_fields['epochs'].initial = orig_config.get('epochs', 5)
+#         except:
+#             pass
     
-        return DynamicTrainingConfigForm
+#         return DynamicTrainingConfigForm
     
-    def save_model(self, request, obj, form, change):
-        was_active = obj.is_active if change else False
+#     def save_model(self, request, obj, form, change):
+#         was_active = obj.is_active if change else False
 
-        if not change:  # ADD only
-            orig_config_path = BASE_DIR / "final_models" / "image_model" / "config.json"
-            try:
-                base_config = json.loads(orig_config_path.read_text())
-            except:
-                base_config = {} # Fallback
+#         if not change:  # ADD only
+#             orig_config_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+#             try:
+#                 base_config = json.loads(orig_config_path.read_text())
+#             except:
+#                 base_config = {} # Fallback
             
-            # ADMIN OVERRIDES (only 3 fields)
-            # overrides = {
-            #     'batch_size': form.cleaned_data['batch_size'],
-            #     'learning_rate': form.cleaned_data['learning_rate'],
-            #     'epochs': form.cleaned_data['epochs'],
-            # }
-            overrides = {
-                'batch_size': form.cleaned_data.get('batch_size', 16),
-                'learning_rate': form.cleaned_data.get('learning_rate', '1e-4'),
-                'epochs': form.cleaned_data.get('epochs', 5),
-            }
+#             # ADMIN OVERRIDES (only 3 fields)
+#             # overrides = {
+#             #     'batch_size': form.cleaned_data['batch_size'],
+#             #     'learning_rate': form.cleaned_data['learning_rate'],
+#             #     'epochs': form.cleaned_data['epochs'],
+#             # }
+#             overrides = {
+#                 'batch_size': form.cleaned_data.get('batch_size', 16),
+#                 'learning_rate': form.cleaned_data.get('learning_rate', '1e-4'),
+#                 'epochs': form.cleaned_data.get('epochs', 5),
+#             }
 
-            # MERGE: original + overrides
-            active_config = base_config.copy()
-            active_config.update(overrides)
-            active_config['name'] = form.cleaned_data['name']
+#             # MERGE: original + overrides
+#             active_config = base_config.copy()
+#             active_config.update(overrides)
+#             active_config['name'] = form.cleaned_data['name']
 
-            # Save merged config
-            config_dir = BASE_DIR / "image_classifier" / "config"
-            active_path = config_dir / "active.json"
-            active_path.write_text(json.dumps(active_config, indent=2))
+#             # Save merged config
+#             config_dir = BASE_DIR / "image_classifier" / "config"
+#             active_path = config_dir / "active.json"
+#             active_path.write_text(json.dumps(active_config, indent=2))
 
-            # Required model fields
-            obj.name = form.cleaned_data['name']
-            obj.config_path = str(BASE_DIR / "final_models" / "image_model" / "config.json")
-            obj.model_path = str(BASE_DIR / "final_models" / "image_model" / "best_ai_detector_model.pth")
+#             # Required model fields
+#             obj.name = form.cleaned_data['name']
+#             obj.config_path = str(BASE_DIR / "final_models" / "image_model" / "config.json")
+#             obj.model_path = str(BASE_DIR / "final_models" / "image_model" / "best_ai_detector_model.pth")
 
-            messages.success(request, f"'{obj.name}' merged & saved to active.json!")
+#             messages.success(request, f"'{obj.name}' merged & saved to active.json!")
         
-        super().save_model(request, obj, form, change)
+#         super().save_model(request, obj, form, change)
 
-        if obj.is_active and (not change or not was_active):
-            ImageModelConfig.objects.filter(is_active=True).exclude(id=obj.id).update(is_active=False)
+#         if obj.is_active and (not change or not was_active):
+#             ImageModelConfig.objects.filter(is_active=True).exclude(id=obj.id).update(is_active=False)
             
-            # Regenerate active.json from this config's state
-            self.regenerate_active_json_from_config(obj)
-            messages.success(request, f"'{obj.name}' activated! Others deactivated.")
-        elif change and was_active and not obj.is_active:
-            messages.info(request, f" '{obj.name}' deactivated. No auto-activation")
+#             # Regenerate active.json from this config's state
+#             self.regenerate_active_json_from_config(obj)
+#             messages.success(request, f"'{obj.name}' activated! Others deactivated.")
+#         elif change and was_active and not obj.is_active:
+#             messages.info(request, f" '{obj.name}' deactivated. No auto-activation")
         
-        if not change:
-            messages.success(request, f"'{obj.name}' created!")
+#         if not change:
+#             messages.success(request, f"'{obj.name}' created!")
     
-    def regenerate_active_json_from_config(self, config_obj):
-        orig_config_path = BASE_DIR / "final_models" / "image_model" / "config.json"
-        try:
-            base_config = json.loads(orig_config_path.read_text())
-        except:
-            base_config = {}
+#     def regenerate_active_json_from_config(self, config_obj):
+#         orig_config_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+#         try:
+#             base_config = json.loads(orig_config_path.read_text())
+#         except:
+#             base_config = {}
         
-        overrides = {
-            'batch_size': base_config.get('batch_size', 16),
-            'learning_rate': base_config.get('learning_rate', '1e-4'),
-            'epochs': base_config.get('epochs', 5)
-        }
+#         overrides = {
+#             'batch_size': base_config.get('batch_size', 16),
+#             'learning_rate': base_config.get('learning_rate', '1e-4'),
+#             'epochs': base_config.get('epochs', 5)
+#         }
 
-        active_config = base_config.copy()
-        active_config.update(overrides)
-        active_config['name'] = config_obj.name
+#         active_config = base_config.copy()
+#         active_config.update(overrides)
+#         active_config['name'] = config_obj.name
 
-        config_dir = BASE_DIR / "image_classifier" / "config"
-        (config_dir / "active.json").write_text(json.dumps(active_config, indent=2))
+#         config_dir = BASE_DIR / "image_classifier" / "config"
+#         (config_dir / "active.json").write_text(json.dumps(active_config, indent=2))
 
-    #  def save_model(self, request, obj, form, change):
-    #     """Only save to active.json on ADD new config"""
-    #     if not change:  # ADD mode only
-    #         config_dir = BASE_DIR / "image_classifier" / "config"
-    #         active_path = config_dir / "active.json"
+#     #  def save_model(self, request, obj, form, change):
+#     #     """Only save to active.json on ADD new config"""
+#     #     if not change:  # ADD mode only
+#     #         config_dir = BASE_DIR / "image_classifier" / "config"
+#     #         active_path = config_dir / "active.json"
 
-    #         # Extract ALL form data for active.json
-    #         config_data = {
-    #             'name': form.cleaned_data['name'],
-    #             'batch_size': form.cleaned_data['batch_size'],
-    #             'learning_rate': form.cleaned_data['learning_rate'],
-    #             'epochs': form.cleaned_data['epochs']
-    #         }
+#     #         # Extract ALL form data for active.json
+#     #         config_data = {
+#     #             'name': form.cleaned_data['name'],
+#     #             'batch_size': form.cleaned_data['batch_size'],
+#     #             'learning_rate': form.cleaned_data['learning_rate'],
+#     #             'epochs': form.cleaned_data['epochs']
+#     #         }
 
-    #         # Save to active.json
-    #         active_path.write_text(json.dumps(config_data, indent=2))
+#     #         # Save to active.json
+#     #         active_path.write_text(json.dumps(config_data, indent=2))
 
-    #         # update model instance
-    #         # obj.model_path = pass
-    #         # obj.config_path = active_path
+#     #         # update model instance
+#     #         # obj.model_path = pass
+#     #         # obj.config_path = active_path
 
-    #         messages.success(request, f"'{obj.name}' saved to active.json!")
+#     #         messages.success(request, f"'{obj.name}' saved to active.json!")
         
-    #     super().save_model(request, obj, form, change)
+#     #     super().save_model(request, obj, form, change)
 
-    readonly_fields = ['config_name', 'config_batch_size', 'config_learning_rate', 'config_epochs']
+#     readonly_fields = ['config_name', 'config_batch_size', 'config_learning_rate', 'config_epochs']
 
-    def config_name(self, obj):
-        try:
-            config_path = BASE_DIR / obj.config_path
-            config = json.loads(config_path.read_text())
-            return config.get('name', 'N/A')
-        except Exception as e:
-            return 'N/A'
-    config_name.short_description = 'Config Name'
+#     def config_name(self, obj):
+#         try:
+#             config_path = BASE_DIR / obj.config_path
+#             config = json.loads(config_path.read_text())
+#             return config.get('name', 'N/A')
+#         except Exception as e:
+#             return 'N/A'
+#     config_name.short_description = 'Config Name'
 
-    def config_batch_size(self, obj):
-        try:
-            config_path = BASE_DIR / obj.config_path
-            config = json.loads(config_path.read_text())
-            return config.get('batch_size', 'N/A')
-        except Exception as e:
-            return 'N/A'
-    config_batch_size.short_description = 'Config Batch Size'
+#     def config_batch_size(self, obj):
+#         try:
+#             config_path = BASE_DIR / obj.config_path
+#             config = json.loads(config_path.read_text())
+#             return config.get('batch_size', 'N/A')
+#         except Exception as e:
+#             return 'N/A'
+#     config_batch_size.short_description = 'Config Batch Size'
 
-    def config_learning_rate(self, obj):
-        try:
-            config_path = BASE_DIR / obj.config_path
-            config = json.loads(config_path.read_text())
-            return config.get('learning_rate', 'N/A')
-        except Exception as e:
-            return 'N/A'
-    config_learning_rate.short_description = 'Config Learning Rate'
+#     def config_learning_rate(self, obj):
+#         try:
+#             config_path = BASE_DIR / obj.config_path
+#             config = json.loads(config_path.read_text())
+#             return config.get('learning_rate', 'N/A')
+#         except Exception as e:
+#             return 'N/A'
+#     config_learning_rate.short_description = 'Config Learning Rate'
         
-    def config_epochs(self, obj):
-        try:
-            config_path = BASE_DIR / obj.config_path
-            config = json.loads(config_path.read_text())
-            return config.get('epochs', 'N/A')
-        except Exception as e:
-            return 'N/A'
-    config_epochs.short_description = 'Config Epochs'
+#     def config_epochs(self, obj):
+#         try:
+#             config_path = BASE_DIR / obj.config_path
+#             config = json.loads(config_path.read_text())
+#             return config.get('epochs', 'N/A')
+#         except Exception as e:
+#             return 'N/A'
+#     config_epochs.short_description = 'Config Epochs'
 
-    def get_urls(self):
-        urls = super().get_urls()
-        custom_urls = [
-            path('edit_active/', self.admin_site.admin_view(self.edit_active_json), name='edit_active_json'),
-        ]
-        return custom_urls + urls
+#     def get_urls(self):
+#         urls = super().get_urls()
+#         custom_urls = [
+#             path('edit_active/', self.admin_site.admin_view(self.edit_active_json), name='edit_active_json'),
+#         ]
+#         return custom_urls + urls
     
-    def edit_active_json(self, request):
-        config_dir = BASE_DIR / "image_classifier" / "config"
-        active_path = config_dir / "active.json"
+#     def edit_active_json(self, request):
+#         config_dir = BASE_DIR / "image_classifier" / "config"
+#         active_path = config_dir / "active.json"
 
-        if request.method == "POST":
-            form = TrainingConfigForm(request.POST)
-            if form.is_valid():
-                config_data = {
-                    'name': form.cleaned_data['name'],
-                    'batch_size': form.cleaned_data['batch_size'],
-                    'learning_rate': form.cleaned_data['learning_rate'],
-                    'epochs': form.cleaned_data['epochs'],
-                }
-                active_path.write_text(json.dumps(config_data, indent=2))
-                messages.success(request, f"'{form.cleaned_data['name']}' saved to active.json!")
-                return redirect('.')
+#         if request.method == "POST":
+#             form = TrainingConfigForm(request.POST)
+#             if form.is_valid():
+#                 config_data = {
+#                     'name': form.cleaned_data['name'],
+#                     'batch_size': form.cleaned_data['batch_size'],
+#                     'learning_rate': form.cleaned_data['learning_rate'],
+#                     'epochs': form.cleaned_data['epochs'],
+#                 }
+#                 active_path.write_text(json.dumps(config_data, indent=2))
+#                 messages.success(request, f"'{form.cleaned_data['name']}' saved to active.json!")
+#                 return redirect('.')
             
-        try:
-            current_config = json.loads(active_path.read_text())
-            form = TrainingConfigForm(initial=current_config)
-        except:
-            form = TrainingConfigForm()
+#         try:
+#             current_config = json.loads(active_path.read_text())
+#             form = TrainingConfigForm(initial=current_config)
+#         except:
+#             form = TrainingConfigForm()
         
-        context = dict(
-            self.admin_site.each_context(request),
-            title="Edit active.json Directly",
-            form=form
-        )
-        return TemplateResponse(request, "admin/edit_active_json.html", context)
+#         context = dict(
+#             self.admin_site.each_context(request),
+#             title="Edit active.json Directly",
+#             form=form
+#         )
+#         return TemplateResponse(request, "admin/edit_active_json.html", context)
     
-    def changelist_view(self, request, extra_context=None):
-        extra_context = extra_context or {}
-        extra_context['edit_active_url'] = reverse('admin:edit_active_json')
-        return super().changelist_view(request, extra_context)
+#     def changelist_view(self, request, extra_context=None):
+#         extra_context = extra_context or {}
+#         extra_context['edit_active_url'] = reverse('admin:edit_active_json')
+#         return super().changelist_view(request, extra_context)
     
-    def get_queryset(self, request):
-        try:
-            if not ImageModelConfig.objects.filter(name="Original Training Config").exists():
-                FINAL_MODELS_DIR = BASE_DIR / "final_models" / "image_model"
-                ImageModelConfig.objects.create(
-                    name="Original Training Config",
-                    model_path=str(FINAL_MODELS_DIR / "best_ai_detector_model.pth"),
-                    config_path=str(FINAL_MODELS_DIR/ "config.json"),
-                    is_active=True
-                )
-        except:
-            pass
-        return super().get_queryset(request)
+#     def get_queryset(self, request):
+#         try:
+#             if not ImageModelConfig.objects.filter(name="Original Training Config").exists():
+#                 FINAL_MODELS_DIR = BASE_DIR / "final_models" / "image_model"
+#                 ImageModelConfig.objects.create(
+#                     name="Original Training Config",
+#                     model_path=str(FINAL_MODELS_DIR / "best_ai_detector_model.pth"),
+#                     config_path=str(FINAL_MODELS_DIR/ "config.json"),
+#                     is_active=True
+#                 )
+#         except:
+#             pass
+#         return super().get_queryset(request)
     
-    def has_delete_permission(self, request, obj=None):
-        if obj and "Original" in obj.name:
-            return True
-        return super().has_delete_permission(request, obj)
+#     def has_delete_permission(self, request, obj=None):
+#         if obj and "Original" in obj.name:
+#             return True
+#         return super().has_delete_permission(request, obj)
 
 # class ImageModelConfigForm(forms.ModelForm):
     # config_name = forms.CharField(disabled=True, required=False)
@@ -486,10 +584,10 @@ class ImageDatasetAdmin(admin.ModelAdmin):
 #             ImageModelConfig.objects.create(name="Original Training Config", is_active=True)
 #         return super().get_queryset(request)
 
-    def has_delete_permission(self, request, obj=None):
-        if obj and "Original" in obj.name:
-            return False
-        return super().has_delete_permission(request, obj)
+    # def has_delete_permission(self, request, obj=None):
+    #     if obj and "Original" in obj.name:
+    #         return False
+    #     return super().has_delete_permission(request, obj)
 
 # @admin.register(ImageModelConfig)
 # class ImageModelConfigAdmin(admin.ModelAdmin):

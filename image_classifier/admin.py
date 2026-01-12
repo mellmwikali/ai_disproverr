@@ -64,17 +64,17 @@ class TrainingHyperparamForm(forms.ModelForm):
         model = TrainingConfig
         fields = ['name', 'is_active']
     
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Load baseline defaults for add
-        baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
-        try:
-            baseline = json.loads(baseline_path.read_text())
-            self.fields['batch_size'].initial = baseline.get('batch_size', 32)
-            self.fields['learning_rate'].initial = baseline.get('learning_rate', '1e-4')
-            self.fields['epochs'].initial = baseline.get('epochs', 10)
-        except:
-            pass
+    # def __init__(self, *args, **kwargs):
+    #     super().__init__(*args, **kwargs)
+    #     # Load baseline defaults for add
+    #     baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+    #     try:
+    #         baseline = json.loads(baseline_path.read_text())
+    #         self.fields['batch_size'].initial = baseline.get('batch_size', 32)
+    #         self.fields['learning_rate'].initial = baseline.get('learning_rate', '1e-4')
+    #         self.fields['epochs'].initial = baseline.get('epochs', 10)
+    #     except:
+    #         pass
 
 @admin.register(TrainingConfig)
 class TrainingConfigAdmin(admin.ModelAdmin):
@@ -88,8 +88,38 @@ class TrainingConfigAdmin(admin.ModelAdmin):
         ('Generated', {'fields': ('config_file',), 'classes': ('collapse',)}),
     )
 
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+
+        # Add baseline defaults
+        if request.resolver_match.url_name.endswith('add'):
+            baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+            try:
+                baseline = json.loads(baseline_path.read_text())
+                initial.update({
+                    'batch_size': baseline.get('batch_size', 32),
+                    'learning_rate': baseline.get('learning_rate', '1e-4'),
+                    'epochs': baseline.get('epochs', 10),
+                })
+            except:
+                pass
+        else:
+            # Edit active.json values
+            active_path = BASE_DIR / "image_classifier" / "config" / "active.json"
+            try:
+                active_config = json.loads(active_path.read_text())
+                initial.update({
+                    'batch_size': active_config.get('batch_size', 32),
+                    'learning_rate': active_config.get('learning_rate', '1e-4'),
+                    'epochs': active_config.get('epochs', 10),
+                })
+            except:
+                pass
+        
+        return initial
+
     def save_model(self, request, obj, form, change):
-        if not change:  # New config
+        if obj.is_active:  # New config
             baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
             base_config = json.loads(baseline_path.read_text())
 

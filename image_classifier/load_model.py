@@ -6,7 +6,7 @@ from pathlib import Path
 import json
 from pathlib import Path
 from django.conf import settings
-from .models import OriginalModel   
+from .models import BaselineModel   
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 # print(BASE_DIR)
@@ -22,7 +22,7 @@ LABEL_NAMES = {0: "human", 1: "ai_generated"}
 def load_image_model():
     global model, device, transform
 
-    active_config = OriginalModel.objects.get(is_baseline=True)
+    active_config = BaselineModel.objects.get(is_active=True)
     config_path = BASE_DIR / active_config.config_path
     model_path = BASE_DIR / active_config.model_path
 

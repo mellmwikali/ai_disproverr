@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.conf import settings
 from pathlib import Path
 import json
-from .models import OriginalModel, TrainingConfig, ImageDataset
+from .models import BaselineModel, TrainingConfig, ImageDataset
 import datetime
 from django import forms
 from django.http import HttpResponseRedirect
@@ -13,101 +13,272 @@ from django.template.response import TemplateResponse
 # Register your models here.
 BASE_DIR = Path(settings.BASE_DIR)
 
-class TrainingHyperparamsForm(forms.Form):
-    name = forms.CharField(max_length=100, label="Config Name")
+@admin.register(ImageDataset)
+class ImageDatasetAdmin(admin.ModelAdmin):
+    list_display = ("name", "zip_file", "created_at")
+    list_filter = ['created_at']
+
+@admin.register(BaselineModel)
+class BaselineModelAdmin(admin.ModelAdmin):
+    readonly_fields = ['name', 'model_path', 'config_name', 'config_batch_size', 'config_learning_rate', 'config_epochs']
+    fields = readonly_fields
+
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
+
+    def config_name(self, obj):
+        try:
+            config = json.loads((BASE_DIR /obj.config_path).read_text())
+            return config.get('name', 'original')
+        except: return 'N/A'
+    config_name.short_description = 'Config Name'
+
+    def config_batch_size(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_path).read_text())
+            return config.get('batch_size', 'N/A')
+        except: return 'N/A'
+    config_batch_size.short_description = 'Batch Size'
+
+    def config_learning_rate(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_path).read_text())
+            return config.get('learning_rate', 'N/A')
+        except: return 'N/A'
+    config_learning_rate.short_description = 'Learning Rate'
+
+    def config_epochs(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_path).read_text())
+            return config.get('epochs', 'N/A')
+        except: return 'N/A'
+    config_epochs.short_description = 'Epochs'
+
+class TrainingHyperparamForm(forms.ModelForm):
     batch_size = forms.IntegerField(initial=32, min_value=1, max_value=128)
-    learning_rate = forms.CharField(max_length=20, initial="1e-4")
+    learning_rate = forms.CharField(max_length=20, initial='1e-4')
     epochs = forms.IntegerField(initial=10, min_value=1, max_value=50)
 
-@admin.register(OriginalModel)
-class OriginalModelAdmin(admin.ModelAdmin):
-    """uneditable baseline config display"""
-    readonly_fields = ['model_path_display', 'config_display']
-
-    def has_add_permission(self, request):
-        return False
+    class Meta:
+        model = TrainingConfig
+        fields = ['name', 'is_active']
     
-    def model_path_display(self, obj):
-        return f"{obj.model_path}"
-    model_path_display.short_description = "Model File"
-
-    def config_display(self, obj):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Load baseline defaults for add
+        baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
         try:
-            config_path = BASE_DIR / obj.config_path
-            config = json.loads(config_path.read_text())
-            return f"""
-                <strong>Baseline Config (from original training):</strong><br>
-                - Batch Size: {config.get('batch_size', 'N/A')}<br>
-                - Learning Rate: {config.get('learning_rate', 'N/A')}<br>
-                - Epochs: {config.get('epochs', 'N/A')}
-            """
+            baseline = json.loads(baseline_path.read_text())
+            self.fields['batch_size'].initial = baseline.get('batch_size', 32)
+            self.fields['learning_rate'].initial = baseline.get('learning_rate', '1e-4')
+            self.fields['epochs'].initial = baseline.get('epochs', 10)
         except:
-            return "Config.json not found"
-    config_display.short_description = "Original Training Config"
-    config_display.allow_tags = True
+            pass
 
 @admin.register(TrainingConfig)
 class TrainingConfigAdmin(admin.ModelAdmin):
+    form = TrainingHyperparamForm
     list_display = ['name', 'is_active', 'config_summary', 'created_at']
     list_filter = ['is_active', 'created_at']
+    readonly_fields = ['config_file']
+    fieldsets = (
+        ('Basic', {'fields': ('name', 'is_active')}),
+        ('Hyperparameters', {'fields': ('batch_size', 'learning_rate', 'epochs'), 'classes': ('wide',)}),
+        ('Generated', {'fields': ('config_file',), 'classes': ('collapse',)}),
+    )
 
-    def get_form(self, request, obj=None, **kwargs):
-        if obj is None:
-            # Load baseline defaults
-            baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
-            try:
-                baseline = json.loads(baseline_path.read_text())
-                initial = {
-                    'batch_size': baseline.get('batch_size', 32),
-                    'learning_rate' : baseline.get('learning_rate', '1e-4'),
-                    'epochs': baseline.get('epochs', 10),
-                }
-            except:
-                initial = {}
-            kwargs['initial'] = initial
-        return super().get_form(request, obj, **kwargs)
-    
     def save_model(self, request, obj, form, change):
-        if not change:
+        if not change:  # New config
             baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
-            try:
-                base_config = json.loads(baseline_path.read_text())
-            except:
-                base_config = {}
-            
-            # 2. Override ONLY Hyperparams
-            hyperparams = {
+            base_config = json.loads(baseline_path.read_text())
+
+            base_config.update({
                 'batch_size': form.cleaned_data['batch_size'],
                 'learning_rate': form.cleaned_data['learning_rate'],
                 'epochs': form.cleaned_data['epochs'],
-            }
-            base_config.update(hyperparams)
-            base_config['name'] = form.cleaned_data['name']
+                'name': form.cleaned_data['name']
+            })
 
-            # 3. Save to Unique config file
-            config_dir = BASE_DIR / "imaage_classifier" / "config"
+            config_dir = BASE_DIR / "image_classifier" / "config"
             config_file = config_dir / "active.json"
-
             config_file.write_text(json.dumps(base_config, indent=2))
             obj.config_file = str(config_file)
 
-            messages.success(request, f"'{obj.name}' saved -> {config_file}")
-        
+            messages.success(request, f"Config saved: {config_file.name}")
         super().save_model(request, obj, form, change)
     
     def config_summary(self, obj):
         try:
             config = json.loads((BASE_DIR / obj.config_file).read_text())
-            return f"B:{config['batch_size']} | LR:{config['learning_rate']} | E{config['epochs']}"
+            return f"B:{config['batch_size']} LR:{config['learning_rate']} E:{config['epochs']}"
         except:
-            return "Config missing"
+            return "Missing"
     config_summary.short_description = "Hyperparameters"
 
-    def response_change(self, request, obj):
-        if obj.is_active:
-            TrainingConfig.objects.filter(is_active=True).exclude(id=obj.id).update(is_active=False)
-            messages.success(request, f"'{obj.name}' is onow ACTIVE")
-        return super().response_change(request, obj)
+# class TrainingHyperparamsForm(forms.Form):
+#     name = forms.CharField(max_length=100, label="Config Name")
+#     batch_size = forms.IntegerField(initial=32, min_value=1, max_value=128)
+#     learning_rate = forms.CharField(max_length=20, initial="1e-4")
+#     epochs = forms.IntegerField(initial=10, min_value=1, max_value=50)
+
+# @admin.register(OriginalModel)
+# class OriginalModelAdmin(admin.ModelAdmin):
+#     """uneditable baseline config display"""
+#     # readonly_fields = [''model_path_display', 'config_display'']
+#     readonly_fields = ['baseline_name', 'baseline_batch_size', 'baseline_learning_rate', 'baseline_epochs']
+#     fields = readonly_fields
+
+#     def has_add_permission(self, request):
+#         return False
+    
+#     def has_delete_permission(self, request, obj=None):
+#         return False
+    
+#     def baseline_name(self, obj):
+#         """Original config name"""
+#         config_path = BASE_DIR / obj.config_path
+#         try:
+#             config = json.loads(config_path.read_text())
+#             return config.get('name', 'Original Training')
+#         except:
+#             return 'Original Training'
+#     baseline_name.short_description = 'Config Name'
+
+#     def baseline_batch_size(self, obj):
+#         """Original batch size"""
+#         config_path = BASE_DIR / obj.config_path
+#         try:
+#             config = json.loads(config_path.read_text())
+#             return config.get('batch_size', 32)
+#         except:
+#             return 32
+#     baseline_batch_size.short_description = 'Batch Size'
+
+#     def baseline_learning_rate(self, obj):
+#         """Original learning rate"""
+#         config_path = BASE_DIR / obj.config_path
+#         try:
+#             config = json.loads(config_path.read_text())
+#             return config.get('learning_rate', '1e-4')
+#         except:
+#             return '1e-4'
+#     baseline_learning_rate.short_description = 'Learning Rate'
+
+#     def baseline_epochs(self, obj):
+#         """Original epochs"""
+#         config_path = BASE_DIR / obj.config_path
+#         try:
+#             config = json.loads(config_path.read_text())
+#             return config.get('epochs', 10)
+#         except:
+#             return 10
+#     baseline_epochs.short_description = 'Epochs'
+
+    # def config_display(self, obj):
+    #     try:
+    #         config_path = BASE_DIR / obj.config_path
+    #         config = json.loads(config_path.read_text())
+    #         return f"""
+    #             <strong>Baseline Config (from original training):</strong><br>
+    #             - Batch Size: {config.get('batch_size', 'N/A')}<br>
+    #             - Learning Rate: {config.get('learning_rate', 'N/A')}<br>
+    #             - Epochs: {config.get('epochs', 'N/A')}
+    #         """
+    #     except:
+    #         return "Config.json not found"
+    # config_display.short_description = "Original Training Config"
+    # config_display.allow_tags = True
+
+# @admin.register(TrainingConfig)
+# class TrainingConfigAdmin(admin.ModelAdmin):
+#     list_display = ['name', 'is_active', 'config_summary', 'created_at']
+#     list_filter = ['is_active', 'created_at']
+
+#     def get_changeform_initial_data(self, request):
+#         """Provides initial data for the ADD form only"""
+#         initial = super().get_changeform_initial_data(request)
+#         baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+
+#         try:
+#             baseline = json.loads(baseline_path.read_text())
+#             initial.update({
+#                 'batch_size': baseline.get('batch_size', 32),
+#                 'learning_rate': baseline.get('learning_rate', '1e-4'),
+#                 'epochs': baseline.get('epochs', 10),
+#             })
+#         except:
+#             pass
+#         return initial
+
+#     def get_form(self, request, obj=None, **kwargs):
+#         return super().get_form(request, obj, **kwargs)
+#         # form_class = super().get_form(request, obj, **kwargs)
+
+#         # if obj is None:
+#         #     # Load baseline defaults
+#         #     baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+#         #     try:
+#         #         baseline = json.loads(baseline_path.read_text())
+#         #         initial = {
+#         #             'batch_size': baseline.get('batch_size', 32),
+#         #             'learning_rate' : baseline.get('learning_rate', '1e-4'),
+#         #             'epochs': baseline.get('epochs', 10),
+#         #         }
+#         #     except:
+#         #         defaults = {}
+
+#         #     class WrappedForm(form_class):
+#         #         def __init__(self, *args, **inner_kwargs):
+#         #             if 'initial' in inner_kwargs:
+#         #                 inner_kwargs['initial'].update(defaults)
+#         #             else:
+#         #                 inner_kwargs['initial'] = defaults.copy()
+#         #             super().__init__(*args, **inner_kwargs)
+            
+#         #     return WrappedForm
+    
+#     def save_model(self, request, obj, form, change):
+#         if not change:
+#             baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+#             try:
+#                 base_config = json.loads(baseline_path.read_text())
+#             except:
+#                 base_config = {}
+            
+#             # 2. Override ONLY Hyperparams
+#             hyperparams = {
+#                 'batch_size': form.cleaned_data['batch_size'],
+#                 'learning_rate': form.cleaned_data['learning_rate'],
+#                 'epochs': form.cleaned_data['epochs'],
+#             }
+#             base_config.update(hyperparams)
+#             base_config['name'] = form.cleaned_data['name']
+
+#             # 3. Save to Unique config file
+#             config_dir = BASE_DIR / "imaage_classifier" / "config"
+#             config_file = config_dir / "active.json"
+
+#             config_file.write_text(json.dumps(base_config, indent=2))
+#             obj.config_file = str(config_file)
+
+#             messages.success(request, f"'{obj.name}' saved -> {config_file}")
+        
+#         super().save_model(request, obj, form, change)
+    
+#     def config_summary(self, obj):
+#         try:
+#             config = json.loads((BASE_DIR / obj.config_file).read_text())
+#             return f"B:{config['batch_size']} | LR:{config['learning_rate']} | E{config['epochs']}"
+#         except:
+#             return "Config missing"
+#     config_summary.short_description = "Hyperparameters"
+
+#     def response_change(self, request, obj):
+#         if obj.is_active:
+#             TrainingConfig.objects.filter(is_active=True).exclude(id=obj.id).update(is_active=False)
+#             messages.success(request, f"'{obj.name}' is onow ACTIVE")
+#         return super().response_change(request, obj)
 
 # class TrainingHyperparamsForm(forms.Form):
 
@@ -456,11 +627,6 @@ class TrainingConfigAdmin(admin.ModelAdmin):
     #         'name': forms.TextInput(attrs={'placeholder': 'e.g., Fast Training', 'readonly': True}),
     #         'is_active': forms.CheckboxInput(attrs={'redonly': True}),
     #     }
-
-@admin.register(ImageDataset)
-class ImageDatasetAdmin(admin.ModelAdmin):
-    list_display = ("name", "zip_file", "created_at")
-    list_filter = ['created_at']
 
 # @admin.register(ImageModelConfig)
 # class ImageModelConfigAdmin(admin.ModelAdmin):

@@ -1,0 +1,37 @@
+{
+  "name": "Testing Config V2",
+  "batch_size": 32,
+  "epochs": 12,
+  "learning_rate": "1e-4",
+  "optimizer": "AdamW",
+  "num_classes": 2,
+  "architecture": {
+    "backbone": "resnet50",
+    "fc_layers": [
+      2048,
+      512,
+      2
+    ],
+    "dropout": 0.5,
+    "base_layers_frozen": true
+  },
+  "transforms": {
+    "resize": [
+      224,
+      224
+    ],
+    "normalize": {
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ]
+    }
+  },
+  "created": "2026-01-07"
+}

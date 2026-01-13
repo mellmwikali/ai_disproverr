@@ -31,7 +31,7 @@ class ImageDatasetAdmin(admin.ModelAdmin):
         """Validate ZIP/RAR has correct training_set/real, training_set/fake/, test_set/real/, test_set/fake/"""
         try:
             if zip_path.suffix.lower() == '.zip':
-                with zipfile.ZipFile(zip_path, 'r')as zf:
+                with zipfile.ZipFile(zip_path, 'r') as zf:
                     files = zf.namelist()
             elif zip_path.suffix.lower() == '.rar':
                 with rarfile.RarFile(zip_path, 'r') as rf:
@@ -42,20 +42,36 @@ class ImageDatasetAdmin(admin.ModelAdmin):
             required_paths = [
                 'datasets/training_set/Real/',
                 'datasets/training_set/Fake/',
-                'datasets/test_set/Real',
-                'datasets/test_set/Fake'
+                'datasets/test_set/Real/',
+                'datasets/test_set/Fake/'
             ]
 
             missing = [path for path in required_paths if not any(path in f for f in files)]
 
             if missing:
-                raise ValidationError(
-                    f"Missing required folders: {', '.join(missing)}"
-                    "Expected: datasets/training_set/{Real,Fake} and datasets/test_set/{Real,Fake}/"
-                )
-            return True
+                return False, f"Missing folders: {', '.join(missing)}. Expected: datasets/training_set/[Real,Fake] and datasets/test_set/[Real,Fake]/"
+            
+            return True, "Valid structure"
+            # if missing:
+            #     raise ValidationError(
+            #         f"Missing required folders: {', '.join(missing)}. "
+            #         "Expected: datasets/training_set/{Real,Fake} and datasets/test_set/{Real,Fake}/"
+            #     )
+            # return True
         except Exception as e:
-            raise ValidationError(f"Invalid archive: {str(e)}")
+            return False, f"Invalid archive: {str(e)}"
+            # raise ValidationError(f"Invalid archive: {str(e)}")
+    
+    def save_model(self, request, obj, form, change):
+        """Validated dataset structure before saving to DB"""
+        if obj.zip_file:    # only validate if file uploaded
+            is_valid, message = self.validate_dataset_structure(Path(obj.zip_file.path))
+            if not is_valid:
+                messages.error(request, f"Dataset invalid: {message}")
+                return
+            
+        super().save_model(request, obj, form, change)
+        messages.success(request, f"'{obj.name}' dataset saved successfully!")
 
 @admin.register(BaselineModel)
 class BaselineModelAdmin(admin.ModelAdmin):

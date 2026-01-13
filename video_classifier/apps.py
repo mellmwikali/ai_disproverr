@@ -17,7 +17,7 @@ class VideoClassifierConfig(AppConfig):
     def ready(self):
         """Load video model once when app starts"""
         try:
-            self.model = load_video_model
+            self.model = load_video_model()
             print(f"VideoClassifier ready: {self.model is not None}")
         except Exception as e:
             print(f"Model init failed: {e}")

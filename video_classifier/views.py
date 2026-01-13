@@ -6,6 +6,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from video_classifier.apps import VideoClassifierConfig
+from django.apps import apps
 import zipfile
 import os
 
@@ -13,7 +14,9 @@ import os
 @require_http_methods(["POST"])
 def predict_video(request):
     # model = getattr(VideoClassifierConfig, 'model', None)
-    model = VideoClassifierConfig.model
+    app_config = apps.get_app_config('video_classifier')
+    model = app_config.model
+
     if model is None:
         return JsonResponse({
             'error': 'Model not loaded/ check Django logs for loading errors.'
@@ -38,7 +41,7 @@ def predict_video(request):
             clip_tensor = extract_video_clip(temp_video_path)
 
             # Get model from apps.py (loaded once)
-            model = VideoClassifierConfig.model
+            model = app_config.model
             model.eval()
 
             with torch.no_grad():

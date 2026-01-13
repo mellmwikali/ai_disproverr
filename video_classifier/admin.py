@@ -1,0 +1,82 @@
+from django.contrib import admin
+from django import forms
+from .models import VideoTrainingConfig, VideoBaselineModel
+import json
+from pathlib import Path
+from django.contrib import messages
+
+BASE_DIR = Path(__file__).parents[1]
+
+# Register your models here.
+class VideoHyperparamForm(forms.ModelForm):
+    clip_len = forms.IntegerField(initial=16, min_value=8, max_value=32)
+    frame_size = forms.IntegerField(initial=112, min_value=64, max_value=224)
+    batch_size = forms.IntegerField(initial=8, min_value=1, max_value=16)
+    learning_rate = forms.CharField(max_length=20, initial="0.0001")
+    epochs = forms.IntegerField(initial=5, min_value=1, max_value=20)
+
+    class Meta:
+        model = VideoTrainingConfig
+        fields = ['name', 'is_active']
+
+@admin.register(VideoBaselineModel)
+class VideoBaselineModelAdmin(admin.ModelAdmin):
+    readonly_fields = ['name', 'model_path', 'config_clip_len', 'config_frame_size', 'config_batch_size', 'config_lr', 'config_epochs']
+
+    def has_add_permission(self, request): return False
+    def config_clip_len(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_path).read_text())
+            return config.get('clip_len', 16)
+        except: return 16
+    config_clip_len.description = 'Clip Length'
+
+@admin.register(VideoTrainingConfig)
+class VideoTrainingConfigAdmin(admin.ModelAdmin):
+    form = VideoHyperparamForm
+
+    def get_form(self, request, obj=None, **kwargs):
+        form_class = super().get_form(request, obj, **kwargs)
+
+        # Load baseline for ADD, active.json for EDIT
+        if request.resolver_match.url_name.endswith('add'):
+            config_path = BASE_DIR / "final_models" / "video_model" / "config.json"
+        else:
+            config_path = BASE_DIR / "video_classifier" / "config" / "active.json"
+
+        try:
+            config_data = json.loads(config_path.read_text())
+            form_class.base_fields['clip_len'].initial = config_data.get('clip_len', 16)
+            form_class.base_fields['frame_size'].initial = config_data.get('frame_size', 112),
+            form_class.base_fields['batch_size'].initial = config_data.get('batch_size', 8)
+            form_class.base_fields['learning_rate'].initial = str(config_data.get('learning_rate', '0.0001'))
+            form_class.base_fields['epochs'].initial = config_data.get('epochs', 5)
+        except:
+            pass
+        return form_class
+    
+    def save_model(self, request, obj, form, change):
+        if obj.is_active:
+            # Load video baseline + override
+            baseline_path = BASE_DIR / "final_models" / "video_model" / "config.json"
+            base_config = json.loads(baseline_path.read_text())
+
+            base_config.update({
+                'clip_len': form.cleaned_data['clip_len'],
+                'frame_size': form.cleaned_data['frame_size'],
+                'batch_size': form.cleaned_data['batch_size'],
+                'learning_rate': str(form.cleaned_data['learning_rate']),
+                'epochs': form.cleaned_data['epochs'],
+                'name': form.cleaned_data['name']
+            })
+
+            # save to active.json
+            config_dir = BASE_DIR / "video_classifier" / "config"
+            active_path = config_dir / "active.json"
+            active_path.write_text(json.dumps(base_config, indent=2))
+
+            # Single active enforcement
+            VideoTrainingConfig.objects.filter(is_active=True).exclude(id=obj.id).update(is_active=False)
+            messages.success(request, f"Video active.json updated!")
+        
+        super().save_model(request, obj, form, change)

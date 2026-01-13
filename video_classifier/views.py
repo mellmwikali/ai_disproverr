@@ -11,11 +11,19 @@ import os
 
 @csrf_exempt
 def predict_video(request):
+    model = getattr(VideoClassifierConfig, 'model', None)
+    if model is None:
+        return JsonResponse({
+            'error': 'Model not loaded/ check Django logs for loading errors.'
+        }, status=500)
+
+    model.eval()
+    
     if request.method == 'POST':
         # GEt uploaded video file
         video_file = request.FILES.get('video')
         if not video_file:
-            return JsonResponse({'error': 'No vieo file provided'}, status=400)
+            return JsonResponse({'error': 'No video file provided'}, status=400)
 
         # Process video -> 16-frame clip
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
@@ -53,7 +61,7 @@ def predict_video(request):
     return JsonResponse({'error': 'POST required'}, status=405)
 
 def extract_video_clip(video_path, clip_len=16, size=112):
-    """Extract 16-frame clip fro video"""
+    """Extract 16-frame clip from video"""
     cap = cv2.VideoCapture(video_path)
     frames = []
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))

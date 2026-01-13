@@ -46,7 +46,7 @@ class VideoClassifierConfig(AppConfig):
         model_path = BASE_DIR / model_path
         if not model_path.exists():
             print(f"Video model not found: {model_path}")
-            self.model = video_models.r3d_i8(weights=None)
+            self.model = video_models.r3d_18(weights=None)
             self.model.fc = nn.Linear(self.model.fc.in_features, 2)
             self.model.eval()
             return

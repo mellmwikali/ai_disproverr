@@ -10,15 +10,17 @@ import zipfile
 import os
 
 @csrf_exempt
+@require_http_methods(["POST"])
 def predict_video(request):
-    model = getattr(VideoClassifierConfig, 'model', None)
+    # model = getattr(VideoClassifierConfig, 'model', None)
+    model = VideoClassifierConfig.model
     if model is None:
         return JsonResponse({
             'error': 'Model not loaded/ check Django logs for loading errors.'
         }, status=500)
 
-    model.eval()
-    
+    # model.eval()
+
     if request.method == 'POST':
         # GEt uploaded video file
         video_file = request.FILES.get('video')

@@ -11,19 +11,19 @@ import os
 
 class VideoClassifierConfig(AppConfig):
     name = 'video_classifier'
-    _model_loaded = False
+    model = None
 
     def ready(self):
         """Load video model once when app starts"""
-        if self._model_loaded:
-            return 
+        if not hasattr(settings, 'ALLOWED_HOSTS'):
+            return
         
-        management_commands = ['makemigrations', 'migrate', 'collectstatic', 'check', 'test']
-        if any(cmd in sys.argv for cmd in management_commands): return
+        # management_commands = ['makemigrations', 'migrate', 'collectstatic', 'check', 'test']
+        # if any(cmd in sys.argv for cmd in management_commands): return
 
-        if not os.environ.get('RUN_MAIN'): return
+        # if not os.environ.get('RUN_MAIN'): return
 
-        self._model_loaded = True
+        # self._model_loaded = True
 
         BASE_DIR = Path(settings.BASE_DIR)
 

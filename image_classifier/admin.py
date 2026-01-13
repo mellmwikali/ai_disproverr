@@ -59,19 +59,51 @@ class ImageDatasetAdmin(admin.ModelAdmin):
             #     )
             # return True
         except Exception as e:
-            return False, f"Invalid archive: {str(e)}"
+            return False, f"Invalid archive: Expected: datasets/training_set/[Real,Fake] and datasets/test_set/[Real,Fake]/"
             # raise ValidationError(f"Invalid archive: {str(e)}")
     
     def save_model(self, request, obj, form, change):
-        """Validated dataset structure before saving to DB"""
-        if obj.zip_file:    # only validate if file uploaded
+        """Validate before saving - track validation state"""
+        self._validation_failed = False # Add instance variable
+
+        if obj.zip_file:
             is_valid, message = self.validate_dataset_structure(Path(obj.zip_file.path))
             if not is_valid:
-                messages.error(request, f"Dataset invalid: {message}")
-                return
-            
+                messages.error(request, f"Dataset Invalid: {message}")
+                self._validation_failed = True
+                return  # block saved
+        
         super().save_model(request, obj, form, change)
         messages.success(request, f"'{obj.name}' dataset saved successfully!")
+    
+    def response_add(self, request, obj, post_url_continue=None):
+        """Control redirect after ADD - No success message if validation failed"""
+        if getattr(self, '_validation_failed', False):
+            # Redirect back to ADD form (no success message)
+            self._validation_failed = False # reset flag
+            return HttpResponseRedirect(reverse('admin:image_classifier_imagedataset_add'))
+
+        # Normal success redirect
+        return super().response_add(request, obj, post_url_continue)
+    
+    def response_change(self, request, obj):
+        """Same for CHANGE view"""
+        if getattr(self, '_validation_failed', False):
+            self._validation_failed = False
+            return HttpResponseRedirect(reverse('admin:image_Classifier_imagedataset_change', args=[obj.pk]))
+        
+        return super().response_change(request, obj)
+
+    #  def save_model(self, request, obj, form, change):
+    #     """Validated dataset structure before saving to DB"""
+    #     if obj.zip_file:    # only validate if file uploaded
+    #         is_valid, message = self.validate_dataset_structure(Path(obj.zip_file.path))
+    #         if not is_valid:
+    #             messages.error(request, f"Dataset invalid: {message}")
+    #             return
+            
+    #     super().save_model(request, obj, form, change)
+    #     messages.success(request, f"'{obj.name}' dataset saved successfully!")
 
 @admin.register(BaselineModel)
 class BaselineModelAdmin(admin.ModelAdmin):

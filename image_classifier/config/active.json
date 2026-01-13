@@ -1,7 +1,7 @@
 {
-  "name": "Testing Config V2",
+  "name": "Testing Script V1 Testing v2",
   "batch_size": 32,
-  "epochs": 12,
+  "epochs": 10,
   "learning_rate": "1e-4",
   "optimizer": "AdamW",
   "num_classes": 2,

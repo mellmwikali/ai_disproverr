@@ -9,6 +9,10 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import render, redirect
 from django.urls import path, reverse
 from django.template.response import TemplateResponse
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
+import rarfile
+import zipfile
 
 # Register your models here.
 BASE_DIR = Path(settings.BASE_DIR)
@@ -17,6 +21,41 @@ BASE_DIR = Path(settings.BASE_DIR)
 class ImageDatasetAdmin(admin.ModelAdmin):
     list_display = ("name", "zip_file", "created_at")
     list_filter = ['created_at']
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == 'zip_file':
+            kwargs['validators'] = [FileExtensionValidator(allowed_extensions=['zip', 'rar'])]
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+    def validate_dataset_structure(self, zip_path):
+        """Validate ZIP/RAR has correct training_set/real, training_set/fake/, test_set/real/, test_set/fake/"""
+        try:
+            if zip_path.suffix.lower() == '.zip':
+                with zipfile.ZipFile(zip_path, 'r')as zf:
+                    files = zf.namelist()
+            elif zip_path.suffix.lower() == '.rar':
+                with rarfile.RarFile(zip_path, 'r') as rf:
+                    files = rf.namelist()
+            else:
+                raise ValidationError("Only ZIP and RAR files allowed")
+            
+            required_paths = [
+                'datasets/training_set/Real/',
+                'datasets/training_set/Fake/',
+                'datasets/test_set/Real',
+                'datasets/test_set/Fake'
+            ]
+
+            missing = [path for path in required_paths if not any(path in f for f in files)]
+
+            if missing:
+                raise ValidationError(
+                    f"Missing required folders: {', '.join(missing)}"
+                    "Expected: datasets/training_set/{Real,Fake} and datasets/test_set/{Real,Fake}/"
+                )
+            return True
+        except Exception as e:
+            raise ValidationError(f"Invalid archive: {str(e)}")
 
 @admin.register(BaselineModel)
 class BaselineModelAdmin(admin.ModelAdmin):
@@ -56,9 +95,9 @@ class BaselineModelAdmin(admin.ModelAdmin):
     config_epochs.short_description = 'Epochs'
 
 class TrainingHyperparamForm(forms.ModelForm):
-    batch_size = forms.IntegerField(initial=32, min_value=1, max_value=128)
-    learning_rate = forms.CharField(max_length=20, initial='1e-4')
-    epochs = forms.IntegerField(initial=10, min_value=1, max_value=50)
+    batch_size = forms.IntegerField(initial=32, min_value=1, max_value=128, widget=forms.NumberInput(attrs={'class': 'vIntegerField'}))
+    learning_rate = forms.CharField(max_length=20, initial='1e-4', widget=forms.TextInput(attrs={'class': 'vTextField'}))
+    epochs = forms.IntegerField(initial=10, min_value=1, max_value=50, widget=forms.NumberInput(attrs={'class': 'vIntegerField'}))
 
     class Meta:
         model = TrainingConfig
@@ -88,46 +127,72 @@ class TrainingConfigAdmin(admin.ModelAdmin):
         ('Generated', {'fields': ('config_file',), 'classes': ('collapse',)}),
     )
 
-    def get_changeform_initial_data(self, request):
-        initial = super().get_changeform_initial_data(request)
+    # def get_changeform_initial_data(self, request):
+    #     initial = super().get_changeform_initial_data(request)
 
-        # Add baseline defaults
-        if request.resolver_match.url_name.endswith('add'):
-            baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
-            try:
-                baseline = json.loads(baseline_path.read_text())
-                initial.update({
-                    'batch_size': baseline.get('batch_size', 32),
-                    'learning_rate': baseline.get('learning_rate', '1e-4'),
-                    'epochs': baseline.get('epochs', 10),
-                })
-            except:
-                pass
-        else:
-            # Edit active.json values
-            active_path = BASE_DIR / "image_classifier" / "config" / "active.json"
-            try:
-                active_config = json.loads(active_path.read_text())
-                initial.update({
-                    'batch_size': active_config.get('batch_size', 32),
-                    'learning_rate': active_config.get('learning_rate', '1e-4'),
-                    'epochs': active_config.get('epochs', 10),
-                })
-            except:
-                pass
+    #     # Add baseline defaults
+    #     if request.resolver_match.url_name.endswith('add'):
+    #         baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+    #         try:
+    #             baseline = json.loads(baseline_path.read_text())
+    #             initial.update({
+    #                 'batch_size': baseline.get('batch_size', 32),
+    #                 'learning_rate': baseline.get('learning_rate', '1e-4'),
+    #                 'epochs': baseline.get('epochs', 10),
+    #             })
+    #         except:
+    #             pass
+    #     else:
+    #         # Edit active.json values
+    #         active_path = BASE_DIR / "image_classifier" / "config" / "active.json"
+    #         try:
+    #             active_config = json.loads(active_path.read_text())
+    #             initial.update({
+    #                 'batch_size': active_config.get('batch_size', 32),
+    #                 'learning_rate': active_config.get('learning_rate', '1e-4'),
+    #                 'epochs': active_config.get('epochs', 10),
+    #             })
+    #         except:
+    #             pass
         
-        return initial
+    #     return initial
+
+    def get_form(self, request, obj=None, **kwargs):
+        """Dynamically set initial values for custom fields"""
+        form_class = super().get_form(request, obj, **kwargs)
+
+        # load correct config based on ADD vs Edit
+        if request.resolver_match.url_name.endswith('add'):
+            # ADD: baseline config.json
+            config_path = BASE_DIR / "final_models" / "image_model" / "config.json"
+        else:
+            # Edit: active.json
+            config_path = BASE_DIR / "image_classifier" / "config" / "active.json"
+        
+        try:
+            config_data = json.loads(config_path.read_text())
+            # override form fields defaults with real values
+            form_class.base_fields['batch_size'].initial = int(config_data.get('batch_size', 32))
+            form_class.base_fields['learning_rate'].initial = str(config_data.get('learning_rate', '1e-4'))
+            form_class.base_fields['epochs'].initial = int(config_data.get('epochs', 10))
+        except:
+            pass # keep form defaults
+
+        return form_class
 
     def save_model(self, request, obj, form, change):
         if obj.is_active:  # New config
             baseline_path = BASE_DIR / "final_models" / "image_model" / "config.json"
-            base_config = json.loads(baseline_path.read_text())
+            try:
+                base_config = json.loads(baseline_path.read_text())
+            except:
+                base_config = {}
 
             base_config.update({
-                'batch_size': form.cleaned_data['batch_size'],
-                'learning_rate': form.cleaned_data['learning_rate'],
-                'epochs': form.cleaned_data['epochs'],
-                'name': form.cleaned_data['name']
+                'batch_size': int(form.cleaned_data['batch_size']),
+                'learning_rate': str(form.cleaned_data['learning_rate']),
+                'epochs': int(form.cleaned_data['epochs']),
+                'name': str(form.cleaned_data['name'])
             })
 
             config_dir = BASE_DIR / "image_classifier" / "config"
@@ -136,6 +201,9 @@ class TrainingConfigAdmin(admin.ModelAdmin):
             obj.config_file = str(config_file)
 
             messages.success(request, f"Config saved: {config_file.name}")
+        
+        if obj.is_active:
+            TrainingConfig.objects.filter(is_active=True).exclude(id=obj.id).update(is_active=False)
         super().save_model(request, obj, form, change)
     
     def config_summary(self, obj):

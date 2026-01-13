@@ -31,6 +31,38 @@ class VideoBaselineModelAdmin(admin.ModelAdmin):
         except: return 16
     config_clip_len.description = 'Clip Length'
 
+    def config_frame_size(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_path).read_text())
+            return config.get('frame_size', 112)
+        except:
+            return 112
+    config_frame_size.short_description = 'Frame Size'
+
+    def config_batch_size(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_path).read_text())
+            return config.get('batch_size', 8)
+        except:
+            return 8
+    config_batch_size.short_description = 'Batch Size'
+
+    def config_lr(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_path).read_text())
+            return config.get('learning_rate', '0.0001')
+        except:
+            return '0.0001'
+    config_lr.short_description = 'Learning Rate'
+
+    def config_epochs(self, obj):
+        try:
+            config = json.loads((BASE_DIR / obj.config_path).read_text())
+            return config.get('epochs', 5)
+        except:
+            return 5
+    config_epochs.short_description = 'Epochs'
+
 @admin.register(VideoTrainingConfig)
 class VideoTrainingConfigAdmin(admin.ModelAdmin):
     form = VideoHyperparamForm

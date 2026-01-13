@@ -9,10 +9,11 @@ from video_classifier.apps import VideoClassifierConfig
 import zipfile
 import os
 
+@csrf_exempt
 def predict_video(request):
     if request.method == 'POST':
         # GEt uploaded video file
-        video_file = reques.FILES.get('video')
+        video_file = request.FILES.get('video')
         if not video_file:
             return JsonResponse({'error': 'No vieo file provided'}, status=400)
 

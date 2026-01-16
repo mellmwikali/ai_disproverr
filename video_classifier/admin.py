@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django import forms
-from .models import VideoTrainingConfig, VideoBaselineModel
+from .models import VideoTrainingConfig, VideoBaselineModel, VideoDataset
 import json
 from pathlib import Path
 from django.contrib import messages
@@ -21,9 +21,12 @@ class VideoHyperparamForm(forms.ModelForm):
 
 @admin.register(VideoBaselineModel)
 class VideoBaselineModelAdmin(admin.ModelAdmin):
-    readonly_fields = ['name', 'model_path', 'config_clip_len', 'config_frame_size', 'config_batch_size', 'config_lr', 'config_epochs']
+    readonly_fields = ['name', 'config_clip_len', 'config_frame_size', 'config_batch_size', 'config_lr', 'config_epochs']
+    exclude = ['model_path', 'config_path']
 
     def has_add_permission(self, request): return False
+    def has_delete_permission(self, request, obj=None): return False
+    def has_change_permission(self, request, obj=None): return False
     def config_clip_len(self, obj):
         try:
             config = json.loads((BASE_DIR / obj.config_path).read_text())
@@ -112,3 +115,28 @@ class VideoTrainingConfigAdmin(admin.ModelAdmin):
             messages.success(request, f"Video active.json updated!")
         
         super().save_model(request, obj, form, change)
+
+@admin.register(VideoDataset)
+class VideoDatasetAdmin(admin.ModelAdmin):
+    list_display = ['name', 'zip_file', 'created_at']
+    list_filter = ['created_at']
+    readonly_fields = ['created_at']
+    fieldsets = (
+        ('Dataset Info', {
+            'fields': ('name', 'description')
+        }),
+        ('ZIP File', {
+            'fields': ('zip_file',),
+            'description': 'Must contain: training_set/real/, training_set/fake/, test_set/real/, test_set/fake/'
+        }),
+        ('Metadata', {
+            'fields': ('created_at',),
+            'classes': ('collapse',)
+        })
+    )
+
+    def formfield_for_deferred_choices(self, db_field, request, **kwargs):
+        """Disable file change for existing objects"""
+        if db_field.name == 'zip_file' and kwargs.get('obj'):
+            kwargs['widget'] = forms.FileInput(attrs={'disabled': True})
+        return super().formfield_for_deferred_choices(db_field, request, **kwargs)

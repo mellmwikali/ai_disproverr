@@ -116,8 +116,23 @@ class VideoTrainingConfigAdmin(admin.ModelAdmin):
         
         super().save_model(request, obj, form, change)
 
+class VideoDatasetForm(forms.ModelForm):
+    class Meta:
+        model = VideoDataset
+        fields = '__all__'
+    
+    def clean_zip_file(self):
+        zip_file = self.cleaned_data.get('zip_file')
+        if zip_file:
+            if not zip_file.name.lower().endswith(('.zip', '.rar')):
+                raise forms.ValidationError(
+                    "Please upload ZIP (.zip) or RAR (.rar) files only"
+                )
+        return zip_file
+
 @admin.register(VideoDataset)
 class VideoDatasetAdmin(admin.ModelAdmin):
+    form = VideoDatasetForm
     list_display = ['name', 'zip_file', 'created_at']
     list_filter = ['created_at']
     readonly_fields = ['created_at']
@@ -127,13 +142,24 @@ class VideoDatasetAdmin(admin.ModelAdmin):
         }),
         ('ZIP File', {
             'fields': ('zip_file',),
-            'description': 'Must contain: training_set/real/, training_set/fake/, test_set/real/, test_set/fake/'
+            'description': """
+                <strong>Supported formats:</strong> ZIP (.zip) or RAR (.rar)<br>
+                <strong>Required structure:</strong><br>
+                - datasets/training/real/ (videos: .mp4, .avi, .mov, .mkv) <br>
+                - datasets/training/fake/ <br>
+                - datasets/testing/real/ <br>
+                - datasets/testing/fake/ <br>
+            """
         }),
-        ('Metadata', {
+        ('Validation', {
             'fields': ('created_at',),
             'classes': ('collapse',)
         })
     )
+
+    def archive_type(self, obj):
+        return obj.zip_file.name.split('.')[-1].upper()
+    archive_type.short_description = 'Type'
 
     def formfield_for_deferred_choices(self, db_field, request, **kwargs):
         """Disable file change for existing objects"""

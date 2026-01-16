@@ -1,5 +1,6 @@
 from django.db import models
 import zipfile
+import rarfile
 import os
 from django.core.exceptions import ValidationError
 
@@ -33,13 +34,27 @@ class VideoDataset(models.Model):
     name = models.CharField(max_length=100, unique=True)
     zip_file = models.FileField(
         upload_to="video_datasets/",
-        help_text="Zipped dataset with training/real/ training/fake/ and test/real/ test/fake/ inside",
+        validators=[
+            lambda f: f.name.lower().endswith(('.zip', '.rar'))
+        ],
+        help_text="Zipped dataset with datasets/training/real/ datasets/training/fake/ and datasets/test/real/ datasets/test/fake/ inside",
     )
     description = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+    
+    def get_archive(self, file_path):
+        if file_path.lower().endswith('.zip'):
+            return zipfile.ZipFile(file_path, 'r')
+        elif file_path.lower().endswith('.rar'):
+            try:
+                return rarfile.RarFile(file_path, 'r')
+            except:
+                raise ValidationError("Rar support not available - use ZIP")
+        else:
+            raise ValidationError("Only ZIP and RAR supported")
     
     def clean(self):
         """Custom validation - check ZIP structure on save"""
@@ -56,10 +71,10 @@ class VideoDataset(models.Model):
     def validate_dataset_zip(self, zip_path):
         """Validate ZIP contains required folder structure"""
         required_dirs = [
-            'training/real/',
-            'training/fake/',
-            'test/real/',
-            'test/fake/',
+            'datasets/training/real/',
+            'datasets/training/fake/',
+            'datasets/test/real/',
+            'datasets/test/fake/',
         ]
 
         errors = []
@@ -72,8 +87,8 @@ class VideoDataset(models.Model):
                     if not any(required_dir in name for name in zip_ref.namelist()):
                         raise ValidationError(
                             f'Missing required directory: {required_dir}. '
-                            f'Expected: training/real/, training/fake/, '
-                            f'Expected: test/real/, test/fake/, '
+                            f'Expected: datasets/training/real/, datasets/training/fake/, '
+                            f'Expected: datasets/test/real/, datasets/test/fake/, '
                         )
                 
                 # Check each directory is not empty

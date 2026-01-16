@@ -73,29 +73,31 @@ class VideoDataset(models.Model):
         required_dirs = [
             'datasets/training/real/',
             'datasets/training/fake/',
-            'datasets/test/real/',
-            'datasets/test/fake/',
+            'datasets/testing/real/',
+            'datasets/testing/fake/',
         ]
 
         errors = []
         try:
-            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-                file_list = zip_ref.namelist()
+            with zipfile.ZipFile(zip_path, 'r') as archive:
+                file_list = archive.namelist()
 
                 # Check required directories exist
                 for required_dir in required_dirs:
-                    if not any(required_dir in name for name in zip_ref.namelist()):
-                        raise ValidationError(
-                            f'Missing required directory: {required_dir}. '
-                            f'Expected: datasets/training/real/, datasets/training/fake/, '
-                            f'Expected: datasets/test/real/, datasets/test/fake/, '
-                        )
+                    if not any(required_dir in name for name in file_list):
+                        # raise ValidationError(
+                        #     f'Missing required directory: {required_dir}. '
+                        #     f'Expected: datasets/training/real/, datasets/training/fake/, '
+                        #     f'Expected: datasets/test/real/, datasets/test/fake/, '
+                        # )
+                        errors.append(f'Missing: {required_dir}')
                 
                 # Check each directory is not empty
                 for required_dir in required_dirs:
-                    video_count = sum(1 for name in zip_ref.namelist() if name.startswith(required_dir) and name.lower().endswith(('.mp4', '.avi', '.mov')))
+                    video_count = sum(1 for name in file_list if name.startswith(required_dir) and name.lower().endswith(('.mp4', '.avi', '.mov')))
                     if video_count == 0:
-                        raise ValidationError(f'No video files found in {required_dir}')
+                        # raise ValidationError(f'No video files found in {required_dir}')
+                        errors.append(f'No videos in {required_dir}')
                 
                 return {
                     'is_valid': len(errors) == 0,
@@ -103,10 +105,10 @@ class VideoDataset(models.Model):
                     'total_files': len(file_list)
                 }
                 
-                # print(f"Dataset validation passed: {len(zip_ref.namelist())} files")
+                # print(f"Dataset validation passed: {len(archive.namelist())} files")
         except zipfile.BadZipFile:
             # raise ValidationError("Invalid ZIP file")
             return {'is_valid': False, 'errors': ['Invalid ZIP file']}
         except Exception as e:
             # raise ValidationError(f"Dataset validation failed: {str(e)}")
-            return{'is_valid': False, 'errors': ['ZIP error (Upload correctly formatted datasets as described below)']}
+            return{'is_valid': False, 'errors': [f'ZIP error (Upload correctly formatted datasets as described below) {str(e)}']}

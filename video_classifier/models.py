@@ -1,6 +1,8 @@
 from django.db import models
 import zipfile
 import rarfile
+import tempfile
+import shutil
 import os
 from django.core.exceptions import ValidationError
 
@@ -45,19 +47,51 @@ class VideoDataset(models.Model):
     def __str__(self):
         return self.name
     
+    # def get_archive(self, file_obj):
+    #     filename = file_obj if isinstance(file_obj, str) else file_obj.name
+
+    #     if filename.lower().endswith('.zip'):
+    #         return zipfile.ZipFile(file_obj, 'r')
+    #     elif filename.lower().endswith('.rar'):
+    #         try:
+    #             return rarfile.RarFile(file_obj, 'r')
+    #         except Exception as e:
+    #             raise ValidationError(f"RAR support not available: {str(e)}")
+    #     else:
+    #         raise ValidationError("Only ZIP and RAR formats are supported")
+
+    # def get_archive(self, file_path):
+    #     if file_path.lower().endswith('.zip'):
+    #         return zipfile.ZipFile(file_path, 'r')
+    #     elif file_path.loer().endswith('.rar'):
+    #         try:
+    #             return rarfile.RarFile(file_path, 'r')
+    #         except:
+    #             raise ValidationError("RAR support not available")
+    #     else:
+    #         raise ValidationError("Only ZIP/RAR supported")
+
     def get_archive(self, file_obj):
-        filename = file_obj if isinstance(file_obj, str) else file_obj.name
-
-        if filename.lower().endswith('.zip'):
-            return zipfile.ZipFile(file_obj, 'r')
-        elif filename.lower().endswith('.rar'):
-            try:
-                return rarfile.RarFile(file_obj, 'r')
-            except Exception as e:
-                raise ValidationError(f"RAR support not available: {str(e)}")
+        if isinstance(file_obj, str):
+            file_path = file_obj
         else:
-            raise ValidationError("Only ZIP and RAR formats are supported")
+            temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.zip')
+            temp_path = temp_file.name
+            temp_file.close()
 
+            try:
+                shutil.copyfileobj(file_obj, open(temp_path, 'wb'))
+            except:
+                os.unlink(temp_path)
+                raise ValidationError("Cannot process uploaded file")
+            file_path = temp_path
+        
+        if file_path.lower().endswith('.zip'):
+            return zipfile.ZipFile(file_path, 'r')
+        elif file_path.lower().endswith('.rar'):
+            return rarfile.RarFile(file_path, 'r')
+        else:
+            raise ValidationError("Only ZIP/RAR supported")
         # if isinstance(file_obj, str):
         #     filename = file_obj
         #     file_to_open = file_obj
@@ -83,7 +117,6 @@ class VideoDataset(models.Model):
 
     
     def validate_dataset_archive(self, file_obj):
-        """Validate ZIP contains required folder structure"""
         required_dirs = [
             'datasets/training/real/',
             'datasets/training/fake/',
@@ -91,32 +124,22 @@ class VideoDataset(models.Model):
             'datasets/testing/fake/',
         ]
 
-        video_extensions = ('.mp4', '.avi', '.mov', '.mkv', '.webm')
         errors = []
+        temp_path = None
+        video_extensions = ('.mp4', '.avi', '.mov', '.mkv', '.webm')
+
         try:
-            if isinstance(file_obj, str):
-                archive = self.get_archive(open(file_obj, 'rb'))
-            else:
-                archive = self.get_archive(file_obj)
+            with self.get_archive(file_obj) as archive:
+                file_list = archive.namelist()
 
-            with archive as arch:
-                file_list = arch.namelist()
-
-                # Check required directories exist
                 for required_dir in required_dirs:
                     if not any(required_dir in name for name in file_list):
-                        # raise ValidationError(
-                        #     f'Missing required directory: {required_dir}. '
-                        #     f'Expected: datasets/training/real/, datasets/training/fake/, '
-                        #     f'Expected: datasets/test/real/, datasets/test/fake/, '
-                        # )
                         errors.append(f'Missing: {required_dir}')
                 
-                # Check each directory is not empty
                 for required_dir in required_dirs:
-                    video_count = sum(1 for name in file_list if name.startswith(required_dir) and not name.endswith('/') and name.lower().endswith(video_extensions))
+                    video_count = sum(1 for name in file_list if name.startswith(required_dir) and name.lower().endswith(video_extensions))
+
                     if video_count == 0:
-                        # raise ValidationError(f'No video files found in {required_dir}')
                         errors.append(f'No videos in {required_dir}')
                 
                 return {
@@ -124,14 +147,62 @@ class VideoDataset(models.Model):
                     'errors': errors,
                     'total_files': len(file_list)
                 }
-                
-                # print(f"Dataset validation passed: {len(archive.namelist())} files")
-        except zipfile.BadZipFile:
-            # raise ValidationError("Invalid ZIP file")
-            return {'is_valid': False, 'errors': ['Invalid ZIP file']}
         except Exception as e:
-            # raise ValidationError(f"Dataset validation failed: {str(e)}")
-            return{'is_valid': False, 'errors': [f'ZIP error (Upload correctly formatted datasets as described below) {str(e)}']}
+            return {'is_valid': False, 'errors': [f'Error: {str(e)}']}
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                os.unlink(temp_path)
+
+    # def validate_dataset_archive(self, file_obj):
+    #     """Validate ZIP contains required folder structure"""
+    #     required_dirs = [
+    #         'datasets/training/real/',
+    #         'datasets/training/fake/',
+    #         'datasets/testing/real/',
+    #         'datasets/testing/fake/',
+    #     ]
+
+    #     video_extensions = ('.mp4', '.avi', '.mov', '.mkv', '.webm')
+    #     errors = []
+    #     try:
+    #         if isinstance(file_obj, str):
+    #             archive = self.get_archive(open(file_obj, 'rb'))
+    #         else:
+    #             archive = self.get_archive(file_obj)
+
+    #         with archive as arch:
+    #             file_list = arch.namelist()
+
+    #             # Check required directories exist
+    #             for required_dir in required_dirs:
+    #                 if not any(required_dir in name for name in file_list):
+    #                     # raise ValidationError(
+    #                     #     f'Missing required directory: {required_dir}. '
+    #                     #     f'Expected: datasets/training/real/, datasets/training/fake/, '
+    #                     #     f'Expected: datasets/test/real/, datasets/test/fake/, '
+    #                     # )
+    #                     errors.append(f'Missing: {required_dir}')
+                
+    #             # Check each directory is not empty
+    #             for required_dir in required_dirs:
+    #                 video_count = sum(1 for name in file_list if name.startswith(required_dir) and not name.endswith('/') and name.lower().endswith(video_extensions))
+    #                 if video_count == 0:
+    #                     # raise ValidationError(f'No video files found in {required_dir}')
+    #                     errors.append(f'No videos in {required_dir}')
+                
+    #             return {
+    #                 'is_valid': len(errors) == 0,
+    #                 'errors': errors,
+    #                 'total_files': len(file_list)
+    #             }
+                
+    #             # print(f"Dataset validation passed: {len(archive.namelist())} files")
+    #     except zipfile.BadZipFile:
+    #         # raise ValidationError("Invalid ZIP file")
+    #         return {'is_valid': False, 'errors': ['Invalid ZIP file']}
+    #     except Exception as e:
+    #         # raise ValidationError(f"Dataset validation failed: {str(e)}")
+    #         return{'is_valid': False, 'errors': [f'ZIP error (Upload correctly formatted datasets as described below) {str(e)}']}
     
     def clean(self):
         """Custom validation - check ZIP structure on save"""

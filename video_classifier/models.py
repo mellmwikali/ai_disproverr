@@ -45,29 +45,42 @@ class VideoDataset(models.Model):
     def __str__(self):
         return self.name
     
-    def get_archive(self, file_path):
-        if file_path.lower().endswith('.zip'):
-            return zipfile.ZipFile(file_path, 'r')
-        elif file_path.lower().endswith('.rar'):
+    def get_archive(self, file_obj):
+        filename = file_obj if isinstance(file_obj, str) else file_obj.name
+
+        if filename.lower().endswith('.zip'):
+            return zipfile.ZipFile(file_obj, 'r')
+        elif filename.lower().endswith('.rar'):
             try:
-                return rarfile.RarFile(file_path, 'r')
-            except:
-                raise ValidationError("Rar support not available - use ZIP")
+                return rarfile.RarFile(file_obj, 'r')
+            except Exception as e:
+                raise ValidationError(f"RAR support not available: {str(e)}")
         else:
-            raise ValidationError("Only ZIP and RAR supported")
+            raise ValidationError("Only ZIP and RAR formats are supported")
+
+        # if isinstance(file_obj, str):
+        #     filename = file_obj
+        #     file_to_open = file_obj
+        # else:
+        #     filename = file_obj.name
+        #     file_to_open = file_obj
     
-    def clean(self):
-        """Custom validation - check ZIP structure on save"""
-        super().clean()
-        if self.zip_file:
-            validation = self.validate_dataset_zip(self.zip_file.path)
-            # self.is_valid = validation['is_valid']
-            if not validation['is_valid']:
-                # store first error as field error for admin
-                error_msg = validation['errors'][0] if validation['errors'] else 'Invalid dataset format'
-                raise ValidationError({
-                    'zip_file': error_msg
-                })
+        # if filename.lower().endswith('.zip'):
+        #     if isinstance(file_to_open, str):
+        #         return zipfile.ZipFile(file_to_open, 'r')
+        #     else:
+        #         return zipfile.ZipFile(file_to_open, 'r')
+        # elif filename.lower().endswith('.rar'):
+        #     try:
+        #         if isinstance(file_to_open, str):
+        #             return rarfile.RarFile(file_to_open, 'r')
+        #         else:
+        #             return rarfile.RarFile(file_to_open, 'r')
+        #     except Exception as e:
+        #         raise ValidationError("Rar support not available: {str(e)}")
+        # else:
+        #     raise ValidationError("Only ZIP and RAR supported")
+
     
     def validate_dataset_archive(self, file_obj):
         """Validate ZIP contains required folder structure"""
@@ -119,3 +132,16 @@ class VideoDataset(models.Model):
         except Exception as e:
             # raise ValidationError(f"Dataset validation failed: {str(e)}")
             return{'is_valid': False, 'errors': [f'ZIP error (Upload correctly formatted datasets as described below) {str(e)}']}
+    
+    def clean(self):
+        """Custom validation - check ZIP structure on save"""
+        super().clean()
+        if self.zip_file:
+            validation = self.validate_dataset_archive(self.zip_file.path)
+            # self.is_valid = validation['is_valid']
+            if not validation['is_valid']:
+                # store first error as field error for admin
+                error_msg = validation['errors'][0] if validation['errors'] else 'Invalid dataset format'
+                raise ValidationError({
+                    'zip_file': error_msg
+                })

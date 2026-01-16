@@ -128,6 +128,16 @@ class VideoDatasetForm(forms.ModelForm):
                 raise forms.ValidationError(
                     "Please upload ZIP (.zip) or RAR (.rar) files only"
                 )
+
+            from .models import VideoDataset
+            temp_dataset = VideoDataset()
+            validation = temp_dataset.validate_dataset_archive(zip_file)
+
+            if not validation['is_valid']:
+                error_messages = '\n'.join(f". {error}" for error in validation['errors'])
+                raise forms.ValidationError(
+                    f"Dataset structure validation failed:n{error_messages}"
+                )
         return zip_file
 
 @admin.register(VideoDataset)
@@ -158,7 +168,9 @@ class VideoDatasetAdmin(admin.ModelAdmin):
     )
 
     def archive_type(self, obj):
-        return obj.zip_file.name.split('.')[-1].upper()
+        if obj.zip_file:
+            return obj.zip_file.name.split('.')[-1].upper()
+        return '-'
     archive_type.short_description = 'Type'
 
     def formfield_for_deferred_choices(self, db_field, request, **kwargs):

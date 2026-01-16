@@ -61,14 +61,15 @@ class VideoDataset(models.Model):
         super().clean()
         if self.zip_file:
             validation = self.validate_dataset_zip(self.zip_file.path)
-            self.is_valid = validation['is_valid']
-            if not self.is_valid:
+            # self.is_valid = validation['is_valid']
+            if not validation['is_valid']:
                 # store first error as field error for admin
+                error_msg = validation['errors'][0] if validation['errors'] else 'Invalid dataset format'
                 raise ValidationError({
-                    'zip_file': [validation['errors'][0] if validation['errors'] else 'Invalid dataset format']
+                    'zip_file': error_msg
                 })
     
-    def validate_dataset_zip(self, zip_path):
+    def validate_dataset_archive(self, file_obj):
         """Validate ZIP contains required folder structure"""
         required_dirs = [
             'datasets/training/real/',
@@ -77,10 +78,16 @@ class VideoDataset(models.Model):
             'datasets/testing/fake/',
         ]
 
+        video_extensions = ('.mp4', '.avi', '.mov', '.mkv', '.webm')
         errors = []
         try:
-            with zipfile.ZipFile(zip_path, 'r') as archive:
-                file_list = archive.namelist()
+            if isinstance(file_obj, str):
+                archive = self.get_archive(open(file_obj, 'rb'))
+            else:
+                archive = self.get_archive(file_obj)
+
+            with archive as arch:
+                file_list = arch.namelist()
 
                 # Check required directories exist
                 for required_dir in required_dirs:
@@ -94,7 +101,7 @@ class VideoDataset(models.Model):
                 
                 # Check each directory is not empty
                 for required_dir in required_dirs:
-                    video_count = sum(1 for name in file_list if name.startswith(required_dir) and name.lower().endswith(('.mp4', '.avi', '.mov')))
+                    video_count = sum(1 for name in file_list if name.startswith(required_dir) and not name.endswith('/') and name.lower().endswith(video_extensions))
                     if video_count == 0:
                         # raise ValidationError(f'No video files found in {required_dir}')
                         errors.append(f'No videos in {required_dir}')

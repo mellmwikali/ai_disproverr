@@ -1,0 +1,12 @@
+{
+  "learning_rate": 2e-05,
+  "batch_size": 16,
+  "num_epochs": 12,
+  "weight_decay": null,
+  "fp16": true,
+  "run_timestamp": "2026-01-05_20:45:21",
+  "dataset_filename": "balanced_ai_human_prompts.csv",
+  "dataset_path": "media/datasets/balanced_ai_human_prompts.csv",
+  "config_name": "training test one",
+  "input_model": "/home/prt/Desktop/Coding/django_folder/ai_disprover/final_models/text_model"
+}

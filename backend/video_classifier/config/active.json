@@ -1,0 +1,15 @@
+{
+  "model_architecture": "r3d_18",
+  "num_classes": 2,
+  "clip_len": 16,
+  "frame_size": 140,
+  "batch_size": 8,
+  "learning_rate": "0.0001",
+  "epochs": 5,
+  "optimizer": "Adam",
+  "loss": "CrossEntropyLoss",
+  "input_format": "CHTW",
+  "pretrained_weights": "R3D_18_Weights.DEFAULT",
+  "name": "Video Testing Config v2",
+  "model_path": "final_models/video_model/best_model_iteration05.pth"
+}

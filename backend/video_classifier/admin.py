@@ -173,8 +173,14 @@ class VideoDatasetAdmin(admin.ModelAdmin):
         return '-'
     archive_type.short_description = 'Type'
 
-    def formfield_for_deferred_choices(self, db_field, request, **kwargs):
-        """Disable file change for existing objects"""
-        if db_field.name == 'zip_file' and kwargs.get('obj'):
-            kwargs['widget'] = forms.FileInput(attrs={'disabled': True})
-        return super().formfield_for_deferred_choices(db_field, request, **kwargs)
+    def get_readonly_fields(self, request, obj=None):
+        """Make zip_file readonly after creation to prevent accidental changes"""
+        if obj: # Editing existing object
+            return self.readonly_fields + ['zip_file']
+        return self.readonly_fields
+
+    # def formfield_for_deferred_choices(self, db_field, request, **kwargs):
+    #     """Disable file change for existing objects"""
+    #     if db_field.name == 'zip_file' and kwargs.get('obj'):
+    #         kwargs['widget'] = forms.FileInput(attrs={'disabled': True})
+    #     return super().formfield_for_deferred_choices(db_field, request, **kwargs)

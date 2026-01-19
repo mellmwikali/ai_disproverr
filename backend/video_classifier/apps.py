@@ -6,7 +6,7 @@ from django.apps import AppConfig
 # from django.conf import settings
 # import json
 # import sys
-# import os
+import os
 from .load_model import load_video_model
 
 
@@ -16,6 +16,10 @@ class VideoClassifierConfig(AppConfig):
 
     def ready(self):
         """Load video model once when app starts"""
+        if os.environ.get('RUN_MAIN') != 'true':
+            print("Skipping model load in reloader process")
+            return
+        
         try:
             self.model = load_video_model()
             print(f"VideoClassifier ready: {self.model is not None}")

@@ -4,66 +4,126 @@ import numpy as np
 import tempfile
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
+from rest_framework.decorators import api_view
 from video_classifier.apps import VideoClassifierConfig
 from django.apps import apps
 import zipfile
 import os
 
+'''Integration code'''
 @csrf_exempt
-@require_http_methods(["POST"])
+@api_view(['POST'])
 def predict_video(request):
-    # model = getattr(VideoClassifierConfig, 'model', None)
     app_config = apps.get_app_config('video_classifier')
-    model = app_config.model
-
+    model = app_config.models
     if model is None:
         return JsonResponse({
-            'error': 'Model not loaded/ check Django logs for loading errors.'
+            'error': 'Model not loaded. Check Django logs'
         }, status=500)
-
-    # model.eval()
-
-    if request.method == 'POST':
-        # GEt uploaded video file
-        video_file = request.FILES.get('video')
-        if not video_file:
-            return JsonResponse({'error': 'No video file provided'}, status=400)
-
-        # Process video -> 16-frame clip
-        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
-            for chunk in video_file.chunks():
-                temp_video.write(chunk)
-            temp_video_path = temp_video.name
-
-        try:
-            # Extract 16-frame clip
-            clip_tensor = extract_video_clip(temp_video_path)
-
-            # Get model from apps.py (loaded once)
-            model = app_config.model
-            model.eval()
-
-            with torch.no_grad():
-                clip_tensor = clip_tensor.unsqueeze(0).to('cpu')    # Add batch dim
-                outputs = model(clip_tensor)
-                probabilities = torch.softmax(outputs, dim=1)
-                confidence, predicted = torch.max(probabilities, 1)
-
-                result = {
-                    'prediction': 'Real' if predicted.item() == 0 else 'Fake',
-                    'confidence': confidence.item(),
-                    'probabilities': {
-                        'real': probabilities[0][0].item(),
-                        'fake': probabilities[0][1].item()
-                    }
-                }
-            
-            return JsonResponse({'result': result})
-        finally:
-            os.unlink(temp_video_path)
     
-    return JsonResponse({'error': 'POST required'}, status=405)
+    video_file = request.FILES.get('file')
+    if not video_file:
+        return JsonResponse({'error': 'No video file provided (use "file" field)'}, status=400)
+    
+    # MIME validation
+    allowed_video_mimes = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo']
+    if video_file.content_type not in allowed_video_mimes:
+        return JsonResponse({
+            'error': f'Invalid video type: {video_file.content_type}. Expected: {allowed_video_mimes}'
+        }, status=400)
+
+    # Process video -> 16-frame clip
+    with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
+        for chunk in video_file.chunks():
+            temp_video.write(chunk)
+        temp_video_path = temp_video.name
+    
+    try:
+        clip_tensor = extract_video_clip(temp_video_path)
+        model.eval()
+
+        with torch.no_grad():
+            clip_tensor = clip_tensor.unsqueeze(0).to('cpu')
+            outputs = model(clip_tensor)
+            probabilities = torch.softmax(outputs, dim=1)
+            confidence, predicted = torch.max(probabilities, 1)
+
+            result = {
+                'prediction': 'Real' if predicted.item() == 0 else 'Fake',
+                'confidence': confidence.item(),
+                'probabilities': {
+                    'real': probabilities[0][0].item(),
+                    'fake': probabilities[0][1].item()
+                }
+            }
+
+            return JsonResponse({
+                'success': True,
+                'filename': video_file.name,
+                'result': result
+            })
+    
+    except Exception as e:
+        return JsonResponse({'error': f'Video processing failed: {str(e)}'}, status=500)
+    finally:
+        if os.path.exists(temp_video_path):
+            os.unlink(temp_video_path)
+'''End of code'''
+
+# @csrf_exempt
+# @require_http_methods(["POST"])
+# def predict_video(request):
+#     # model = getattr(VideoClassifierConfig, 'model', None)
+#     app_config = apps.get_app_config('video_classifier')
+#     model = app_config.model
+
+#     if model is None:
+#         return JsonResponse({
+#             'error': 'Model not loaded/ check Django logs for loading errors.'
+#         }, status=500)
+
+#     # model.eval()
+
+#     if request.method == 'POST':
+#         # GEt uploaded video file
+#         video_file = request.FILES.get('video')
+#         if not video_file:
+#             return JsonResponse({'error': 'No video file provided'}, status=400)
+
+#         # Process video -> 16-frame clip
+#         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
+#             for chunk in video_file.chunks():
+#                 temp_video.write(chunk)
+#             temp_video_path = temp_video.name
+
+#         try:
+#             # Extract 16-frame clip
+#             clip_tensor = extract_video_clip(temp_video_path)
+
+#             # Get model from apps.py (loaded once)
+#             model = app_config.model
+#             model.eval()
+
+#             with torch.no_grad():
+#                 clip_tensor = clip_tensor.unsqueeze(0).to('cpu')    # Add batch dim
+#                 outputs = model(clip_tensor)
+#                 probabilities = torch.softmax(outputs, dim=1)
+#                 confidence, predicted = torch.max(probabilities, 1)
+
+#                 result = {
+#                     'prediction': 'Real' if predicted.item() == 0 else 'Fake',
+#                     'confidence': confidence.item(),
+#                     'probabilities': {
+#                         'real': probabilities[0][0].item(),
+#                         'fake': probabilities[0][1].item()
+#                     }
+#                 }
+            
+#             return JsonResponse({'result': result})
+#         finally:
+#             os.unlink(temp_video_path)
+    
+#     return JsonResponse({'error': 'POST required'}, status=405)
 
 def extract_video_clip(video_path, clip_len=16, size=112):
     """Extract 16-frame clip from video"""

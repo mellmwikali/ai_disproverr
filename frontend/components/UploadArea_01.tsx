@@ -3,9 +3,9 @@
 import { useState, useCallback } from 'react'
 
 const ROUTES_BY_TYPE = {
-    text: process.env.PUBLIC_API_TEXT,
-    image: process.env.PUBLIC_API_IMAGE,
-    video: process.env.PUBLIC_API_VIDEO
+    text: process.env.NEXT_PUBLIC_API_TEXT,
+    image: process.env.NEXT_PUBLIC_API_IMAGE,
+    video: process.env.NEXT_PUBLIC_API_VIDEO
 }
 
 const ALLOWED_TYPES = {

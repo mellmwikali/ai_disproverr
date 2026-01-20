@@ -1,1 +1,3 @@
 .env
+image_classifier/__pycache__/
+text_classifier/__pycache__/

@@ -1,4 +1,5 @@
-import UploadArea from '@/components/UploadArea'
+// import UploadArea from '@/components/UploadArea'
+import UploadArea from '@/components/UploadArea_01'
 
 export default function Home() {
   return (

@@ -1,3 +1,7 @@
 .env
 image_classifier/__pycache__/
 text_classifier/__pycache__/
+disprover/__pycache__/
+image_classifier/__pycache__/
+text_classifier/__pycache__/
+video_classifier/__pycache__/

@@ -61,8 +61,9 @@ MIDDLEWARE = [
 
 # CORS configuration
 CORS_ALLOWED_ORIGINS = [
-    os.environ.get('CORS_ORIGIN_ONE'),
-    os.environ.get('CORS_ORIGIN_TWO'),
+    origin.strip()
+    for origin in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',')
+    if origin.strip()
 ]
 
 # For file uploads (handles OPTIONS preflight)

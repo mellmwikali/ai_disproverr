@@ -3,39 +3,114 @@ from django.http import JsonResponse, HttpResponseBadRequest
 import json
 from .load_models import tokenizer, model, device, LABEL_NAMES, MAX_LENGTH, load_model
 from django.views.decorators.csrf import csrf_exempt
+
+'''Integration imports'''
+from rest_framework.decorators import api_view, parser_classes
+from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.response import Response
+from rest_framework import status
+import tempfile
+import os
+from django.core.files.uploadedfile import UploadedFile
+'''End of imports'''
 # from .apps import TextClassifierConfig
 
 # LABEL_NAMES = {0: "human", 1: "ai_generated"}
 
-# Create your views here.
+'''Integration view'''
 @csrf_exempt
+@api_view(['POST'])
+@parser_classes([MultiPartParser, FormParser])
 def classify_text_api(request):
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
+    """
+    Handles TEXT File uploads and classifies content
+    """
+    if request.method != 'POST':
+        return JsonResponse({"error": "POST required"}, status=400)
     
-    try:
-        text = json.loads(request.body)["text"]
-    except (json.JSONDecodeError, KeyError):
-        return HttpResponseBadRequest("Invalid JSON. Expected: {'text': '...'}")
-    
-    # Tokenize using loaded tokenizer
-    encoding = tokenizer(
-        text, truncation=True, max_length=MAX_LENGTH, padding="max_length", return_tensors="pt"
-    )
-    encoding = {k: v.to(device) for k, v in encoding.items()}
+    file_obj = request.FILES.get('file')
+    if not file_obj:
+        return JsonResponse({"error": "No file provided"}, status=400)
 
-    # redict with loaded model
-    with torch.inference_mode():
-        outputs = model(**encoding)
-        probs = torch.softmax(outputs.logits, dim=-1)[0]
-        predicted_class = int(torch.argmax(probs))
+    # Validate MIME type (text files only)
+    allowed_mimes = ['text/plain', 'text/markdown', 'application/pdf']
+    if file_obj.content_type not in allowed_mimes:
+        return JsonResponse({
+            "error": f"Invalid MIME type: {file_obj.content_type}. Expected: {allowed_mimes}"
+        }, status=400)
+
+    try:
+        # Read file content
+        if hasattr(file_obj, 'read'):   # uploadedFile
+            content = file_obj.read().decode('utf-8', errors='ignore')
+        else:
+            content = file_obj  # fallback for raw content
+        
+        if not content.strip():
+            return JsonResponse({"error": "Empty file"}, status=400)
+        
+        # Tokenize using existing tokenizer
+        encoding = tokenizer(
+            content,
+            truncation=True,
+            max_length=MAX_LENGTH,
+            padding="max_length",
+            return_tensors="pt"
+        )
+        encoding = {k: v.to(device) for k, v in encoding.items()}
+
+        # Predict with existing model
+        with torch.inference_mode():
+            outputs = model(**encoding)
+            probs = torch.softmax(outputs.logits, dim=-1)[0]
+            predicted_class = int(torch.argmax(probs))
+        
+        return JsonResponse({
+            "success": True,
+            "filename": getattr(file_obj, 'name', 'unknown'),
+            "predicted_class": predicted_class,
+            "predicted_label": LABEL_NAMES[predicted_class],
+            "confidence": float(probs[predicted_class]),
+            "probabilities": probs.tolist(),
+            "word_count": len(content.split()),
+            "preview": content[:20] + "..." if len(content) > 20 else content
+        })
     
-    return JsonResponse({
-        "predicted_class": predicted_class,
-        "predicted_label": LABEL_NAMES[predicted_class],
-        "confidence": float(probs[predicted_class]),
-        "probabilities": probs.tolist()
-    })
+    except Exception as e:
+        return JsonResponse({
+            "error": f"Analysis failed: {str(e)}"
+        }, status=500)
+'''End of view'''
+
+# Create your views here.
+# @csrf_exempt
+# def classify_text_api(request):
+#     if request.method != "POST":
+#         return HttpResponseBadRequest("POST required")
+    
+#     try:
+#         text = json.loads(request.body)["text"]
+#     except (json.JSONDecodeError, KeyError):
+#         return HttpResponseBadRequest("Invalid JSON. Expected: {'text': '...'}")
+    
+#     # Tokenize using loaded tokenizer
+#     encoding = tokenizer(
+#         text, truncation=True, max_length=MAX_LENGTH, padding="max_length", return_tensors="pt"
+#     )
+#     encoding = {k: v.to(device) for k, v in encoding.items()}
+
+#     # redict with loaded model
+#     with torch.inference_mode():
+#         outputs = model(**encoding)
+#         probs = torch.softmax(outputs.logits, dim=-1)[0]
+#         predicted_class = int(torch.argmax(probs))
+    
+#     return JsonResponse({
+#         "predicted_class": predicted_class,
+#         "predicted_label": LABEL_NAMES[predicted_class],
+#         "confidence": float(probs[predicted_class]),
+#         "probabilities": probs.tolist()
+#     })
 
 # @csrf_exempt
 # @torch.inference_mode()

@@ -4,7 +4,8 @@ import numpy as np
 import tempfile
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, parser_classes
+from rest_framework.parsers import MultiPartParser, FormParser
 from video_classifier.apps import VideoClassifierConfig
 from django.apps import apps
 import zipfile
@@ -13,9 +14,10 @@ import os
 '''Integration code'''
 @csrf_exempt
 @api_view(['POST'])
+@parser_classes([MultiPartParser, FormParser])
 def predict_video(request):
     app_config = apps.get_app_config('video_classifier')
-    model = app_config.models
+    model = app_config.model
     if model is None:
         return JsonResponse({
             'error': 'Model not loaded. Check Django logs'

@@ -1,5 +1,4 @@
-// import UploadArea from '@/components/UploadArea'
-import UploadArea from '@/components/UploadArea_01'
+import UploadArea from '@/components/UploadArea'
 
 export default function Home() {
   return (
@@ -13,7 +12,8 @@ export default function Home() {
             Upload any media file to verify authenticity. Our engine now detects AI patterns across text, images, and video in a single, streamlined interface.
           </p>
         </div>
-        <UploadArea />
+        <UploadArea/>
+      
       </main>
     </>
   )

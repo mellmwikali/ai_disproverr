@@ -32,7 +32,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className={`${spaceGrotesk.variable} ${notoSans.variable} font-display`}>
+      <body className={`${spaceGrotesk.variable} ${notoSans.variable} font-display`}suppressHydrationWarning>
         {children}
       </body>
     </html>

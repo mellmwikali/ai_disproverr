@@ -79,7 +79,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             case 'analyze-video':
                 if (info.srcUrl) {
                     chrome.action.setBadgeText({ text: '...' });
-                    chrome.action.setBadgeBackgroundColor({ color: '#3B82F^' });
+                    chrome.action.setBadgeBackgroundColor({ color: '#3B82F6' });
                     result = await analyzeVideo(info.srcUrl);
                     await chrome.storage.local.set({
                         lastResult: result,

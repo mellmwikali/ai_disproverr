@@ -1,0 +1,13 @@
+{
+    "compilerOptions": {
+        "target": "es2020",
+        "module": "esnext",
+        "moduleResolution": "node16",
+        "lib": ["ES2020", "DOM"],
+        "script": true,
+        "outDir": "extension",
+        "rootDir": "src/background",
+        "types": ["chrome"]
+    },
+    "include": ["src/background/service-worker.ts"]
+}

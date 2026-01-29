@@ -2,7 +2,7 @@
     "manifest_version": 3,
     "name": "AI Disproval Extension",
     "version": "1.0.0",
-    "description": "Upload text, images, or video to detect AI-generated content.",
+    "description": "Detect AI-generated text, images, and video via context menu or popup",
     "icons": {
         "16": "icons/icon-16.png",
         "48": "icons/icon-48.png",
@@ -16,7 +16,15 @@
             "128": "icons/icon-128.png"
         }
     },
-    "permissions": [],
+    "background": {
+        "service_worker": "service-worker.js",
+        "type": "module"
+    },
+    "permissions": [
+        "contextMenus",
+        "storage",
+        "notifications"
+    ],
     "host_permissions": [
         "http://localhost:8000/*"
     ]

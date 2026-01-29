@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:worker": "tsc -p tsconfig.worker.json",
+    "build:extension": "npm run build && npm run build:worker && node scripts/build-extension.mjs",
     "start": "next start",
     "lint": "eslint"
   },
@@ -14,12 +16,13 @@
     "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@types/chrome": "^0.1.36",
     "@types/node": "^20.0.0",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "autoprefixer": "^10.4.23",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19",
-    "typescript": "^5.2.2"
+    "typescript": "^5.9.3"
   }
 }

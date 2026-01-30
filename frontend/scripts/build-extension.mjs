@@ -13,7 +13,7 @@ const extensionDir = path.join(__dirname, '../extension')
 async function build() {
     console.log('Building Chrome Extension...\n')
 
-    console.log('next build', { stdio: 'inherit' })
+    execSync('next build', { stdio: 'inherit' })
 
     console.log('\n Cleaning extension directory...')
     fs.rmSync(extensionDir, { recursive: true, force: true })
@@ -73,7 +73,7 @@ async function build() {
     const iconsSrc = path.join(__dirname, '../public/icons')
     const iconsDest = path.join(extensionDir, 'icons')
     if (fs.existsSync(iconsSrc)) {
-        fs.mkdir(iconsDest, { recursive: true })
+        fs.mkdirSync(iconsDest, { recursive: true })
         fs.cpSync(iconsSrc, iconsDest, { recursive: true })
         console.log('Copied icons')
     } else {
@@ -86,12 +86,11 @@ async function build() {
     const files = fs.readdirSync(extensionDir)
     files.forEach(file => {
         const filePath = path.join(extensionDir, file)
-        const isDir = fs.lstatSync(filepath).isDirectory()
+        const isDir = fs.lstatSync(filePath).isDirectory()
         console.log(`${isDir ? 'folder' : 'file'} ${file}`)
     })
-
-    build().catch(err => {
-        console.error('Build failed:', err)
-        process.exit(1)
-    })
 }
+build().catch(err => {
+    console.error('Build failed:', err)
+    process.exit(1)
+})

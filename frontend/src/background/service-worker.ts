@@ -44,7 +44,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         let result
         let mediaType = ''
 
-        switch (info.mediaType) {
+        switch (info.menuItemId) {
             case 'analyze-text':
                 if (info.selectionText) {
                     chrome.action.setBadgeText({ text: '...' })
@@ -57,9 +57,20 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             
             case 'analyze-media':
                 if (info.srcUrl) {
+                    // skip blob urls (Youtube, canvas videos etc)
+                    if (info.srcUrl.startsWith('blob:') || info.srcUrl.startsWith('file:')) {
+                        chrome.notifications.create({
+                            type: 'basic',
+                            iconUrl: 'icons/icon-48.png',
+                            title: 'Unsupported URL',
+                            message: 'Cannot analyze such URLs. Try direct MP4 links.'
+                        })
+                        return
+                    }
+
                     // Double-check with URL extension for extra reliability
                     const url = info.srcUrl.toLowerCase()
-                    const isVideoUrl = url.match(/\.(mp4|webm|mov|avi|mpeg|ogg)$/i) || info.mediaType === 'video'
+                    const isVideoUrl = url.match(/\.(mp4|webm|mov|avi|mpeg|ogg)$/i)
                     
                     if (isVideoUrl) {
                         console.log('Detected video')
@@ -97,7 +108,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             chrome.notifications.create({
                 type: 'basic',
                 iconUrl: 'icons/icon-48.png',
-                title: titles[mediaType] || 'Analysis Complete',
+                title: (titles as any)[mediaType] || 'Analysis Complete',
                 message: `Result: ${result.predicted_label || result.prediction}\nConfidence: ${(result.confidence * 100).toFixed(1)}%`,
             })
         }

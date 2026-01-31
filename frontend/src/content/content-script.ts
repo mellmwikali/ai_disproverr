@@ -4,6 +4,63 @@
  * Content Script - Runs inside the webpage context
  */
 
+// Helper: Convert a Blob to base64 string
+function blobToBase64(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onloadend = () => {
+            const result = reader.result as string
+            // strip "data:...;base64," prefix
+            const base64 = result.split(',')[1]
+            resolve(base64)
+        }
+        reader.onerror = () => reject(new Error('Failed to read blob'))
+        reader.readAsDataURL(blob)
+    })
+}
+
+// Helper: Find <img> element by src
+function findImageElement(srcUrl: string): HTMLImageElement | null {
+    const images = document.querySelectorAll<HTMLImageElement>('img')
+    for (const img of images) {
+        if (img.src === srcUrl || img.getAttribute('src') === srcUrl) {
+            return img
+        }
+    }
+    return null
+}
+
+// Helper: Convert <img> element to base64 via canvas
+async function imageElementToBase64(img: HTMLImageElement): Promise<{ success: boolean; data?: string; mimeType?: string; error?: string }> {
+    // wait for image to load if not already
+    if (!img.complete) {
+        await new Promise<void>((resolve, reject) => {
+            img.onload = resolve
+            img.onerror = () => reject(new Error('Image failed to laod'))
+            // Trigger reload if needed
+            if (!img.src) reject(new Error('Image has no src'))
+        })
+    }
+    
+    const canvas = document.createElement('canvas')
+    canvas.width = img.naturalWidth || img.width
+    canvas.height = img.naturalHeight || img.height
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return { success: false, error: 'Failed to get canvas context' }
+
+    ctx.drawImage(img, 0, 0)
+
+    const mimeType = 'image/png'
+    const dataUrl = canvas.toDataURL(mimeType)
+    // strip the "data:image/png;bas64." prefix
+    const base64 = dataUrl.split(',')[1]
+
+    if (!base64) return { success: false, error: 'Failed to convert image to base64' }
+
+    return { success: true, data: base64, mimeType }
+}
+
 // listen for messages from the service worker
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // must return true to keep the channel open for async response
@@ -110,17 +167,6 @@ async function captureVideo(srcUrl: string): Promise <{ success: boolean; data?:
     return { success: false, error: 'Could not capture video. Streamed or DRM-protected videos cannot be analyzed.' 
 }
 
-// Helper: Find <img> element by src
-function findImageElement(srcUrl: string): HTMLImageElement | null {
-    const images = document.querySelectorAll<HTMLImageElement>('img')
-    for (const img of images) {
-        if (img.src === srcUrl || img.getAttribute('src') === srcUrl) {
-            return img
-        }
-    }
-    return null
-}
-
 // Helper: Find <video> element by src
 function findVideoElement(srcUrl: string): HTMLVideoElement | null {
     const videos = document.querySelectorAll<HTMLVideoElement>('video')
@@ -138,37 +184,6 @@ function findVideoElement(srcUrl: string): HTMLVideoElement | null {
     }
     // if no match found, return the first video
     return videos.length > 0 ? videos[0] : null
-}
-
-// Helper: Convert <img> element to base64 via canvas
-async function imageElementToBase64(img: HTMLImageElement): Promise<{ success: boolean; data?: string; mimeType?: string; error?: string }> {
-    // wait for image to load if not already
-    if (!img.complete) {
-        await new Promise<void>((resolve, reject) => {
-            img.onload = resolve
-            img.onerror = () => reject(new Error('Image failed to laod'))
-            // Trigger reload if needed
-            if (!img.src) reject(new Error('Image has no src'))
-        })
-    }
-    
-    const canvas = document.createElement('canvas')
-    canvas.width = img.naturalWidth || img.width
-    canvas.height = img.naturalHeight || img.height
-
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return { success: false, error: 'Failed to get canvas context' }
-
-    ctx.drawImage(img, 0, 0)
-
-    const mimeType = 'image/png'
-    const dataUrl = canvas.toDataURL(mimeType)
-    // strip the "data:image/png;bas64." prefix
-    const base64 = dataUrl.split(',')[1]
-
-    if (!base64) return { success: false, error: 'Failed to convert image to base64' }
-
-    return { success: true, data: base64, mimeType }
 }
 
 // Helper: Capture a single frame to a <video> element
@@ -206,19 +221,4 @@ async function captureVideoFrame(video: HTMLVideoElement): Promise<{ success: bo
         }
         return { success: false, error: 'Failed to capture video frame.' }
     }
-}
-
-// Helper: Convert a Blob to base64 string
-function blobToBase64(blob: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onloadend = () => {
-            const result = reader.result as string
-            // strip "data:...;base64," prefix
-            const base64 = result.split(',')[1]
-            resolve(base64)
-        }
-        reader.onerror = () => reject(new Error('Failed to read blob'))
-        reader.readAsDataURL(blob)
-    })
 }

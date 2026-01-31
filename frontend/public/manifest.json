@@ -20,12 +20,22 @@
         "service_worker": "service-worker.js",
         "type": "module"
     },
+    "content_scripts": [
+        {
+            "matches": ["https://*/*", "http://*/*"],
+            "js": ["content-script.js"],
+            "run_at": "document_idle"
+        }
+    ],
     "permissions": [
         "contextMenus",
         "storage",
-        "notifications"
+        "notifications",
+        "activeTab"
     ],
     "host_permissions": [
-        "http://localhost:8000/*"
+        "http://localhost:8000/*",
+        "http://*/*",
+        "https://*/*"
     ]
 }

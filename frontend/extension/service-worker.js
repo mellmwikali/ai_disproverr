@@ -78,6 +78,56 @@ async function analyzeVideo(videoUrl) {
     throw error;
   }
 }
+async function analyzeImageBase64(base64Data, mimeType, filename = "captured-image.png") {
+  try {
+    const binaryString = atob(base64Data);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mimeType });
+    const file = new File([blob], filename, { type: mimeType });
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch(config_default.api.image, {
+      method: "POST",
+      body: formData
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Analysis failed");
+    }
+    return data;
+  } catch (error) {
+    console.error("Image base64 analysis error:", error);
+    throw error;
+  }
+}
+async function analyzeVideoBase64(base64Data, mimeType, filename = "captured-video.mp4") {
+  try {
+    const binaryString = atob(base64Data);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mimeType });
+    const file = new File([blob], filename, { type: mimeType });
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch(config_default.api.video, {
+      method: "POST",
+      body: formData
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Analysis failed");
+    }
+    return data;
+  } catch (error) {
+    console.error("Video base64 analysis error:", error);
+    throw error;
+  }
+}
 
 // src/background/service-worker.ts
 chrome.runtime.onInstalled.addListener(() => {
@@ -87,103 +137,130 @@ chrome.runtime.onInstalled.addListener(() => {
     contexts: ["selection"]
   });
   chrome.contextMenus.create({
-    id: "analyze-image",
-    title: "Check if image is AI-generated",
-    contexts: ["image"]
-  });
-  chrome.contextMenus.create({
-    id: "analyze-video",
-    title: "Check if Video is AI-generated",
-    contexts: ["video"]
+    id: "analyze-media",
+    title: "Check if AI-generated",
+    contexts: ["image", "video"]
   });
   console.log("AI Detector Extension: Context menus created");
 });
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  console.log("Context menu clicked:", info.menuItemId);
+  console.log("Context menu clicked:", info.menuItemId, "| srcUrl:", info.srcUrl);
   try {
     let result;
+    let mediaType = "";
     switch (info.menuItemId) {
+      // Text
       case "analyze-text":
         if (info.selectionText) {
-          chrome.action.setBadgeText({ text: "..." });
-          chrome.action.setBadgeBackgroundColor({ color: "#3B82F6" });
+          setBadge("...", "#3B82F6");
           result = await analyzeText(info.selectionText);
-          await chrome.storage.local.set({
-            lastResult: result,
-            lastType: "text",
-            timestamp: Date.now()
-          });
-          const isAI = result.predicted_label === "ai_generated" || result.predicted_label === "ai" || result.predicted_label === "Fake";
-          chrome.action.setBadgeText({ text: isAI ? "AI" : "OK" });
-          chrome.action.setBadgeBackgroundColor({
-            color: isAI ? "#EF4444" : "#10B981"
-          });
-          chrome.notifications.create({
-            type: "basic",
-            iconUrl: "icons/icon48.png",
-            title: "Text Analysis complete",
-            message: `Result: ${result.predicted_label || result.prediction}
-Confidence: ${(result.confidence * 100).toFixed(1)}%`
-          });
+          mediaType = "text";
         }
         break;
-      case "analyze-image":
-        if (info.srcUrl) {
-          chrome.action.setBadgeText({ text: "..." });
-          chrome.action.setBadgeBackgroundColor({ color: "#3B82F6" });
-          result = await analyzeImage(info.srcUrl);
-          await chrome.storage.local.set({
-            lastResult: result,
-            lastType: "image",
-            timestamp: Date.now()
-          });
-          const isAIImage = result.predicted_label === "ai_generated" || result.predicted_label === "ai" || result.prediction === "Fake";
-          chrome.action.setBadgeText({ text: isAIImage ? "AI" : "OK" });
-          chrome.action.setBadgeBackgroundColor({ color: isAIImage ? "#EF4444" : "#10B981" });
-          chrome.notifications.create({
-            type: "basic",
-            iconUrl: "icons/icon48.png",
-            title: "Image Analysis Complete",
-            message: `Result: ${result.predicted_label || result.prediction}
-Confidence: ${(result.confidence * 100).toFixed(1)}%`
-          });
-        }
-        break;
-      case "analyze-video":
-        if (info.srcUrl) {
-          chrome.action.setBadgeText({ text: "..." });
-          chrome.action.setBadgeBackgroundColor({ color: "#3B82F^" });
-          result = await analyzeVideo(info.srcUrl);
-          await chrome.storage.local.set({
-            lastResult: result,
-            lastType: "video",
-            timestamp: Date.now()
-          });
-          const isAIVideo = result.predicted_label === "ai_generated" || result.predicted_label == "ai" || result.prediction == "Fake";
-          chrome.action.setBadgeText({ text: isAIVideo ? "AI" : "OK" });
-          chrome.action.setBadgeBackgroundColor({ color: isAIVideo ? "#EF4444" : "#10B981" });
-          chrome.notifications.create({
-            type: "basic",
-            iconUrl: "icons/icon48.png",
-            title: "Video Analysis Complete",
-            message: `Result: ${result.prediction}
-Confidence: ${(result.confidence * 100).toFixed(1)}`
-          });
+      // image/video
+      case "analyze-media":
+        if (!info.srcUrl || !tab?.id) break;
+        setBadge("...", "#3B82F6");
+        const isVideoUrl = /\.(mp4|webm|mov|avi|mpeg|ogg|ogv)(\?.*)?$/i.test(info.srcUrl);
+        if (isDirectUrl(info.srcUrl)) {
+          if (isVideoUrl) {
+            result = await analyzeVideo(info.srcUrl);
+            mediaType = "video";
+          } else {
+            result = await analyzeImage(info.srcUrl);
+            mediaType = "image";
+          }
+        } else {
+          const captured = await requestContentScriptCapture(tab.id, info.srcUrl, isVideoUrl ? "video" : "image");
+          if (!captured.success) {
+            showNotification("Capture Failed", captured.error || "Could not capture media");
+            setBadge("|", "#EF4444");
+            return;
+          }
+          if (captured.mimeType?.startsWith("image/")) {
+            result = await analyzeImageBase64(
+              captured.data,
+              captured.mimeType,
+              isVideoUrl ? "video-frame.png" : "captured-image.png"
+            );
+            mediaType = isVideoUrl ? "video (frame)" : " image";
+          } else if (isVideoUrl) {
+            result = await analyzeVideoBase64(
+              captured.data,
+              captured.mimeType || "video/mp4",
+              "captured-video.mp4"
+            );
+            mediaType = "video";
+          } else {
+            result = await analyzeImageBase64(
+              captured.data,
+              captured.mimeType || "image/png",
+              "captured-image.png"
+            );
+            mediaType = "image";
+          }
         }
         break;
     }
+    if (result) {
+      const isAI = result.predicted_label === "ai_generated" || result.predicted_label === "ai" || result.prediction === "Fake";
+      setBadge(isAI ? "AI" : "OK", isAI ? "#EF4444" : "#10B981");
+      const titles = {
+        "text": "Text Analysis Complete",
+        "image": "Image Analysis Complete",
+        "video": "Video Analysis Complete",
+        "video (frame)": "Video Analysis Complete (frame)"
+      };
+      showNotification(
+        titles[mediaType] || "Analysis Complete",
+        `Result: ${result.predicted_label || result.prediction}
+Confidence: ${(result.confidence * 100).toFixed(1)}%`
+      );
+      setTimeout(() => setBadge("", "#000000"), 5e3);
+    }
   } catch (error) {
     console.error("Analysis failed:", error);
-    chrome.action.setBadgeText({ text: "!" });
-    chrome.action.setBadgeBackgroundColor({ color: "#EF4444" });
-    chrome.notifications.create({
-      type: "basic",
-      iconUrl: "icons/icon48.png",
-      title: "Analysis Failed",
-      message: error instanceof Error ? error.message : "Unknown error occurred"
-    });
+    setBadge("!", "#EF4444");
+    showNotification(
+      "Analysis Failed",
+      error instanceof Error ? error.message : "Unknown error occurred"
+    );
+    setTimeout(() => setBadge("", "#000000"), 5e3);
   }
 });
+function isDirectUrl(url) {
+  return url.startsWith("http://") || url.startsWith("https://");
+}
+function requestContentScriptCapture(tabId, srcUrl, mediaType) {
+  return new Promise((resolve) => {
+    chrome.tabs.sendMessage(
+      tabId,
+      { type: "CAPTURE_MEDIA", srcUrl, mediaType },
+      (response) => {
+        if (chrome.runtime.lastError || !response) {
+          resolve({
+            success: false,
+            error: "Content Script not available on this page. Try refreshing."
+          });
+          return;
+        }
+        resolve(response);
+      }
+    );
+  });
+}
+function setBadge(text, color) {
+  chrome.action.setBadgeText({ text });
+  chrome.action.setBadgeBackgroundColor({ color });
+}
+function showNotification(title, message) {
+  chrome.notifications.create({
+    type: "basic",
+    iconUrl: chrome.runtime.getURL("icons/icon-48.png"),
+    title,
+    message
+  });
+}
 chrome.action.onClicked.addListener(() => {
   chrome.action.setBadgeText({ text: "" });
 });

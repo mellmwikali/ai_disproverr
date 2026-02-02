@@ -114,3 +114,76 @@ export async function analyzeFile(file: File, type: MediaType): Promise<Analysis
         throw error
     }
 }
+
+// Accept base64 data from content script
+export async function analyzeImageBase64(
+    base64Data: string,
+    mimeType: string,
+    filename: string = 'captured-image.png'
+): Promise<AnalysisResult> {
+    try {
+        // convert base64 to blob
+        const binaryString = atob(base64Data)
+        const bytes = new Uint8Array(binaryString.length)
+        for (let i = 0; i < binaryString.length; i++) {
+            bytes[i] = binaryString.charCodeAt(i)
+        }
+        const blob = new Blob([bytes], { type: mimeType })
+        const file = new File([blob], filename, { type: mimeType })
+
+        const formData = new FormData()
+        formData.append('file', file)
+
+        const response = await fetch(config.api.image, {
+            method: 'POST',
+            body: formData,
+        })
+
+        const data = await response.json()
+
+        if (!response.ok) {
+            throw new Error(data.error || 'Analysis failed')
+        }
+
+        return data
+    } catch (error) {
+        console.error('Image base64 analysis error:', error)
+        throw error
+    }
+}
+
+export async function analyzeVideoBase64(
+    base64Data: string,
+    mimeType: string,
+    filename: string = 'captured-video.mp4'
+): Promise<AnalysisResult> {
+    try {
+        // convert base64 to blob
+        const binaryString = atob(base64Data)
+        const bytes = new Uint8Array(binaryString.length)
+        for (let i = 0; i < binaryString.length; i++) {
+            bytes[i] = binaryString.charCodeAt(i)
+        }
+        const blob = new Blob([bytes], { type: mimeType })
+        const file = new File([blob], filename, { type: mimeType })
+
+        const formData = new FormData()
+        formData.append('file', file)
+
+        const response = await fetch(config.api.video, {
+            method: 'POST',
+            body: formData,
+        })
+
+        const data = await response.json()
+
+        if (!response.ok) {
+            throw new Error(data.error || 'Analysis failed')
+        }
+        
+        return data
+    } catch (error) {
+        console.error('Video base64 analysis error:', error)
+        throw error
+    }
+}

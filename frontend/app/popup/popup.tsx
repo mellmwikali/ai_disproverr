@@ -16,8 +16,9 @@ export default function Popup() {
     const [file, setFile] = useState<File | null>(null)
     const [uploading, setUploading] = useState(false)
     const [uploadType, setUploadType] = useState<MediaType | null>(null)
+    const [showUpload, setShowUpload] = useState(false)
 
-    // load last result from storage
+    // Load last result from storage
     useEffect(() => {
         chrome.storage.local.get(['lastResult', 'lastType'], (data: StorageData) => {
             if (data.lastResult) {
@@ -26,7 +27,7 @@ export default function Popup() {
             }
         })
 
-        // clear badge when popup opens
+        // Clear badge when popup opens
         chrome.action.setBadgeText({ text: '' })
     }, [])
 
@@ -41,7 +42,7 @@ export default function Popup() {
                 setUploadType('text')
             } else if (mimeType.startsWith('image/')) {
                 setUploadType('image')
-            } else if (mimeType.startsWith('video')) {
+            } else if (mimeType.startsWith('video/')) {
                 setUploadType('video')
             }
         }
@@ -56,12 +57,17 @@ export default function Popup() {
             setLastResult(result)
             setLastType(uploadType)
 
-            // save to storage
+            // Save to storage
             await chrome.storage.local.set({
                 lastResult: result,
                 lastType: uploadType,
                 timestamp: Date.now()
             })
+
+            // Clear file selection
+            setFile(null)
+            setUploadType(null)
+            setShowUpload(false)
         } catch (error) {
             console.error('Upload failed:', error)
             setLastResult({
@@ -77,84 +83,114 @@ export default function Popup() {
     }
 
     const formatLabel = (label?: string) => {
-        if (!label) return 'unknown'
+        if (!label) return 'Unknown'
         return label.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())
     }
 
     const isAIGenerated = (result: AnalysisResult) => {
-        return result.predicted_label === 'ai_generated' || result.predicted_label === 'ai' || result.prediction === 'Fake'
+        return result.predicted_label === 'ai_generated' ||
+            result.predicted_label === 'ai' ||
+            result.prediction === 'Fake'
+    }
+
+    const clearResult = () => {
+        setLastResult(null)
+        setLastType(null)
+        chrome.storage.local.remove(['lastResult', 'lastType', 'timestamp'])
     }
 
     return (
-        <div className="w-[450px] min-h-[500px] bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white">
+        <div className="w-[500px] min-h-[400px] max-h-[600px] bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white overflow-y-auto">
             {/* Header */}
-            <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-6">
-                <h1 className="text-2xl font-bold mb-2">AI Content Detector</h1>
-                <p className="text-blue-100 text-sm">
-                    Right-click on text, images, or videos to analyze
+            <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-5 sticky top-0 z-10">
+                <h1 className="text-xl font-bold mb-1">AI Content Detector</h1>
+                <p className="text-blue-100 text-xs">
+                    Right-click media or upload files manually
                 </p>
             </div>
 
-            <div className="p-6 space-y-6">
-                {/* Upload Section */}
-                <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
-                    <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
+            <div className="p-5 space-y-4">
+                {/* Toggle Upload Section */}
+                <button
+                    onClick={() => setShowUpload(!showUpload)}
+                    className="w-full py-3 px-4 bg-gray-800 hover:bg-gray-700 rounded-lg font-semibold transition-colors flex items-center justify-between border border-gray-700"
+                >
+                    <span className="flex items-center gap-2">
                         <span className="material-symbols-outlined">cloud_upload</span>
-                        Or Upload a File
-                    </h2>
+                        Upload File Manually
+                    </span>
+                    <span className="material-symbols-outlined">
+                        {showUpload ? 'expand_less' : 'expand_more'}
+                    </span>
+                </button>
 
-                    <input
-                        type="file"
-                        onChange={handleFileChange}
-                        accept=".txt,.md,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp,.mp4,.webm,.mov,.avi"
-                        className="block w-full text-sm text-gray-400
-              file:mr-4 file:py-2 file:px-4
-              file:rounded-lg file:border-0
-              file:text-sm file:font-semibold
-              file:bg-blue-600 file:text-white
-              hover:file:bg-blue-700
-              file:cursor-pointer cursor-pointer"
-                    />
+                {/* Upload Section */}
+                {showUpload && (
+                    <div className="bg-gray-800 rounded-lg p-4 border border-gray-700 space-y-3">
+                        <input
+                            type="file"
+                            onChange={handleFileChange}
+                            accept=".txt,.md,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp,.mp4,.webm,.mov,.avi"
+                            className="block w-full text-sm text-gray-400
+                                file:mr-4 file:py-2 file:px-4
+                                file:rounded-lg file:border-0
+                                file:text-sm file:font-semibold
+                                file:bg-blue-600 file:text-white
+                                hover:file:bg-blue-700
+                                file:cursor-pointer cursor-pointer"
+                        />
 
-                    {file && (
-                        <div className="mt-4">
-                            <p className="text-sm text-gray-400 mb-2">
-                                Selected: <span className="text-white font-medium">{file.name}</span>
-                            </p>
-                            <button
-                                onClick={handleUpload}
-                                disabled={uploading}
-                                className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg font-semibold
-                  disabled:opacity-50 disabled:cursor-not-allowed transition-colors
-                  flex items-center justify-center gap-2"
-                            >
-                                <span className="material-symbols-outlined">
-                                    {uploading ? 'hourglass_empty' : 'analytics'}
-                                </span>
-                                {uploading ? 'Analyzing...' : 'Analyze File'}
-                            </button>
-                        </div>
-                    )}
-                </div>
+                        {file && (
+                            <div className="space-y-3">
+                                <div className="text-sm text-gray-400">
+                                    <span className="text-white font-medium">{file.name}</span>
+                                    <span className="ml-2 text-xs px-2 py-1 bg-gray-700 rounded">
+                                        {uploadType?.toUpperCase()}
+                                    </span>
+                                </div>
+                                <button
+                                    onClick={handleUpload}
+                                    disabled={uploading}
+                                    className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg font-semibold
+                                        disabled:opacity-50 disabled:cursor-not-allowed transition-colors
+                                        flex items-center justify-center gap-2"
+                                >
+                                    <span className="material-symbols-outlined text-sm">
+                                        {uploading ? 'hourglass_empty' : 'analytics'}
+                                    </span>
+                                    {uploading ? 'Analyzing...' : 'Analyze File'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* Results Section */}
                 {lastResult && (
-                    <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
-                        <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                            <span className="material-symbols-outlined">assessment</span>
-                            Latest Analysis
-                        </h2>
+                    <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
+                        <div className="flex items-center justify-between mb-3">
+                            <h2 className="text-base font-semibold flex items-center gap-2">
+                                <span className="material-symbols-outlined text-lg">assessment</span>
+                                Latest Result
+                            </h2>
+                            <button
+                                onClick={clearResult}
+                                className="text-xs text-gray-400 hover:text-white transition-colors"
+                            >
+                                Clear
+                            </button>
+                        </div>
 
                         {lastResult.error ? (
-                            <div className="bg-red-900/30 border border-red-700 rounded-lg p-4">
-                                <p className="text-red-300">{lastResult.error}</p>
+                            <div className="bg-red-900/30 border border-red-700 rounded-lg p-3">
+                                <p className="text-red-300 text-sm">{lastResult.error}</p>
                             </div>
                         ) : (
                             <div className="space-y-3">
                                 {/* Result Badge */}
                                 <div className="flex items-center justify-between">
-                                    <span className="text-sm text-gray-400">Result:</span>
-                                    <span className={`px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1.5 ${isAIGenerated(lastResult)
+                                    <span className="text-xs text-gray-400">Result:</span>
+                                    <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 ${isAIGenerated(lastResult)
                                             ? 'bg-red-900/40 text-red-300 border border-red-700'
                                             : 'bg-green-900/40 text-green-300 border border-green-700'
                                         }`}>
@@ -167,13 +203,13 @@ export default function Popup() {
 
                                 {/* Confidence */}
                                 <div>
-                                    <div className="flex items-center justify-between text-sm mb-2">
+                                    <div className="flex items-center justify-between text-xs mb-1">
                                         <span className="text-gray-400">Confidence:</span>
                                         <span className="font-semibold">{(lastResult.confidence * 100).toFixed(1)}%</span>
                                     </div>
-                                    <div className="w-full bg-gray-700 rounded-full h-2">
+                                    <div className="w-full bg-gray-700 rounded-full h-1.5">
                                         <div
-                                            className={`h-2 rounded-full ${isAIGenerated(lastResult) ? 'bg-red-500' : 'bg-green-500'
+                                            className={`h-1.5 rounded-full ${isAIGenerated(lastResult) ? 'bg-red-500' : 'bg-green-500'
                                                 }`}
                                             style={{ width: `${lastResult.confidence * 100}%` }}
                                         />
@@ -181,9 +217,9 @@ export default function Popup() {
                                 </div>
 
                                 {/* Type Badge */}
-                                <div className="flex items-center justify-between">
-                                    <span className="text-sm text-gray-400">Type:</span>
-                                    <span className="text-xs px-2 py-1 bg-gray-700 rounded">
+                                <div className="flex items-center justify-between text-xs">
+                                    <span className="text-gray-400">Type:</span>
+                                    <span className="px-2 py-1 bg-gray-700 rounded">
                                         {lastType?.toUpperCase()}
                                     </span>
                                 </div>
@@ -191,13 +227,13 @@ export default function Popup() {
                                 {/* Filename */}
                                 {lastResult.filename && (
                                     <div className="text-xs text-gray-500 truncate">
-                                        File: {lastResult.filename}
+                                        {lastResult.filename}
                                     </div>
                                 )}
 
                                 {/* Text preview */}
                                 {lastResult.preview && (
-                                    <div className="text-xs text-gray-500 bg-gray-900 p-2 rounded">
+                                    <div className="text-xs text-gray-400 bg-gray-900/50 p-2 rounded">
                                         {lastResult.preview}
                                     </div>
                                 )}
@@ -206,14 +242,14 @@ export default function Popup() {
                     </div>
                 )}
 
-                {/* Instructions */}
-                {!lastResult && (
-                    <div className="text-center py-8">
-                        <div className="text-gray-500 mb-4">
-                            <span className="material-symbols-outlined text-5xl">info</span>
+                {/* Instructions (only show if no result) */}
+                {!lastResult && !showUpload && (
+                    <div className="text-center py-6">
+                        <div className="text-gray-500 mb-3">
+                            <span className="material-symbols-outlined text-4xl">info</span>
                         </div>
-                        <h3 className="font-semibold mb-2">How to Use</h3>
-                        <ul className="text-sm text-gray-400 space-y-2 text-left max-w-xs mx-auto">
+                        <h3 className="font-semibold mb-2 text-sm">How to Use</h3>
+                        <ul className="text-xs text-gray-400 space-y-2 text-left max-w-xs mx-auto">
                             <li className="flex items-start gap-2">
                                 <span className="material-symbols-outlined text-blue-400 text-sm mt-0.5">check_circle</span>
                                 <span>Right-click selected text → "Analyze for AI"</span>
@@ -226,13 +262,17 @@ export default function Popup() {
                                 <span className="material-symbols-outlined text-rose-400 text-sm mt-0.5">check_circle</span>
                                 <span>Right-click any video → "Check if AI-generated"</span>
                             </li>
+                            <li className="flex items-start gap-2">
+                                <span className="material-symbols-outlined text-green-400 text-sm mt-0.5">check_circle</span>
+                                <span>Or upload files manually using the button above</span>
+                            </li>
                         </ul>
                     </div>
                 )}
             </div>
 
             {/* Footer */}
-            <div className="border-t border-gray-700 p-4 text-center text-xs text-gray-500">
+            <div className="border-t border-gray-700 p-3 text-center text-xs text-gray-500">
                 Made with Next.js & Chrome Extensions API
             </div>
         </div>

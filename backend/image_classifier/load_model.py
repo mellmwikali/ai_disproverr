@@ -22,8 +22,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 model = None
 device = None
 transform = None
-LABEL_NAMES = {0: "human", 1: "ai_generated"}
-
+LABEL_NAMES = {0: "Human Generated", 1: "AI Generated"}
 
 
 def load_image_model():

@@ -14,7 +14,7 @@ tokenizer = None
 model = None
 device = None
 MAX_LENGTH = 512
-LABEL_NAMES = {0: "human", 1: "ai_generated"}
+LABEL_NAMES = {0: "Human Generated", 1: "AI Generated"}
 
 def load_active_config():
     """Load hyperparameters/content settings from admin DB or defaults"""

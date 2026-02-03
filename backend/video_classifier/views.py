@@ -50,20 +50,31 @@ def predict_video(request):
             probabilities = torch.softmax(outputs, dim=1)
             confidence, predicted = torch.max(probabilities, 1)
 
-            result = {
-                'prediction': 'Real' if predicted.item() == 0 else 'Fake',
+            return JsonResponse({
+                'success': True,
+                'filename': video_file.name,
+                'prediction': 'Real' if predicted.item() == 0 else 'AI Generated',
                 'confidence': confidence.item(),
                 'probabilities': {
                     'real': probabilities[0][0].item(),
                     'fake': probabilities[0][1].item()
                 }
-            }
-
-            return JsonResponse({
-                'success': True,
-                'filename': video_file.name,
-                'result': result
             })
+
+            # result = {
+            #     'prediction': 'Real' if predicted.item() == 0 else 'Fake',
+            #     'confidence': confidence.item(),
+            #     'probabilities': {
+            #         'real': probabilities[0][0].item(),
+            #         'fake': probabilities[0][1].item()
+            #     }
+            # }
+
+            # return JsonResponse({
+            #     'success': True,
+            #     'filename': video_file.name,
+            #     'result': result
+            # })
     
     except Exception as e:
         return JsonResponse({'error': f'Video processing failed: {str(e)}'}, status=500)

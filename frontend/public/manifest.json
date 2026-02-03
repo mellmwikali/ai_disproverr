@@ -17,13 +17,13 @@
         }
     },
     "background": {
-        "service_worker": "service-worker.js",
+        "service_worker": "scripts/service-worker.js",
         "type": "module"
     },
     "content_scripts": [
         {
             "matches": ["https://*/*", "http://*/*"],
-            "js": ["content-script.js"],
+            "js": ["scripts/content-script.js"],
             "run_at": "document_idle"
         }
     ],

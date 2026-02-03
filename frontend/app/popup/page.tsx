@@ -31,58 +31,38 @@ export default function Popup() {
         chrome.action.setBadgeText({ text: '' })
     }, [])
 
-    const pickFile = async () => {
-        if (uploading) return
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const selectedFile = e.target.files?.[0]
+        if (!selectedFile) return
 
-        // Check if File System Access API is available (Chrome 86+)
-        if (!('showOpenFilePicker' in window)) {
-            alert('File picker requires Chrome 86+. Use right-click context menu instead.')
+        // File size limit (100MB)
+        if (selectedFile.size > 100 * 1024 * 1024) {
+            alert(`File too large (${(selectedFile.size / 1024 / 1024).toFixed(1)} MB). Max 100MB.`)
             return
         }
 
-        try {
-            const [fileHandle] = await window.showOpenFilePicker({
-                types: [
-                    {
-                        description: 'Images, Videos, Documents',
-                        accept: {
-                            'image/*': ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'],
-                            'video/*': ['.mp4', '.webm', '.mov', '.avi'],
-                            'text/plain': ['.txt', '.md'],
-                            'application/pdf': ['.pdf'],
-                        },
-                    },
-                ],
-                multiple: false,
-            })
+        setFile(selectedFile)
 
-            const selectedFile = await fileHandle.getFile()
-            
-            // File size limit (100MB)
-            if (selectedFile.size > 100 * 1024 * 1024) {
-                alert(`File too large (${(selectedFile.size / 1024 / 1024).toFixed(1)} MB). Max 100MB.`)
-                return
-            }
-
-            setFile(selectedFile)
-            
-            // Auto-detect type
-            const mimeType = selectedFile.type
-            if (mimeType.startsWith('text/') || mimeType === 'application/pdf') {
-                setUploadType('text')
-            } else if (mimeType.startsWith('image/')) {
+        // Auto-detect type
+        const mimeType = selectedFile.type
+        if (mimeType.startsWith('text/') || mimeType === 'application/pdf') {
+            setUploadType('text')
+        } else if (mimeType.startsWith('image/')) {
+            setUploadType('image')
+        } else if (mimeType.startsWith('video/')) {
+            setUploadType('video')
+        } else {
+            // Fallback: check extension
+            const ext = selectedFile.name.split('.').pop()?.toLowerCase()
+            if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext || '')) {
                 setUploadType('image')
-            } else if (mimeType.startsWith('video/')) {
+            } else if (['mp4', 'webm', 'mov', 'avi'].includes(ext || '')) {
                 setUploadType('video')
+            } else if (['txt', 'md', 'pdf'].includes(ext || '')) {
+                setUploadType('text')
             } else {
                 setUploadType('image') // default fallback
             }
-
-        } catch (error: any) {
-            if (error.name !== 'AbortError') {
-                console.error('File picker error:', error)
-            }
-            // User cancelled or dismissed picker
         }
     }
 
@@ -169,14 +149,24 @@ export default function Popup() {
                 {/* Upload Section */}
                 {showUpload && (
                     <div className="bg-gray-800 rounded-lg p-4 border border-gray-700 space-y-3">
-                        <button
-                            onClick={pickFile}
-                            disabled={uploading}
-                            className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:cursor-not-allowed rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 border border-blue-500"
-                        >
-                            <span className="material-symbols-outlined">folder_open</span>
-                            {uploading ? 'Loading...' : 'Choose File'}
-                        </button>
+                        {/* File Input - styled as button */}
+                        <label className="block">
+                            <input
+                                type="file"
+                                onChange={handleFileChange}
+                                disabled={uploading}
+                                accept=".txt,.md,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp,.mp4,.webm,.mov,.avi"
+                                className="hidden"
+                                id="file-input"
+                            />
+                            <div
+                                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:cursor-not-allowed rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 border border-blue-500 cursor-pointer"
+                                onClick={() => document.getElementById('file-input')?.click()}
+                            >
+                                <span className="material-symbols-outlined">folder_open</span>
+                                {uploading ? 'Loading...' : 'Choose File'}
+                            </div>
+                        </label>
 
                         {file && (
                             <div className="space-y-3">
@@ -274,7 +264,7 @@ export default function Popup() {
 
                                 {/* Text preview */}
                                 {lastResult.preview && (
-                                    <div className="text-xs text-gray-400 bg-gray-900/50 p-2 rounded truncate max-h-20 overflow-y-auto">
+                                    <div className="text-xs text-gray-400 bg-gray-900/50 p-2 rounded max-h-20 overflow-y-auto">
                                         {lastResult.preview}
                                     </div>
                                 )}

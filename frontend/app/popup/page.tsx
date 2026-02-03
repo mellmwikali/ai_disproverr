@@ -130,8 +130,7 @@ export default function Popup() {
                         <input
                             type="file"
                             onChange={handleFileChange}
-                            // accept=".txt,.md,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp,.mp4,.webm,.mov,.avi"
-                            accept=".txt"
+                            accept=".txt,.md,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp,.mp4,.webm,.mov,.avi"
                             className="block w-full text-sm text-gray-400
                                 file:mr-4 file:py-2 file:px-4
                                 file:rounded-lg file:border-0

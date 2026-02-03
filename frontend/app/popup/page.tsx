@@ -31,20 +31,58 @@ export default function Popup() {
         chrome.action.setBadgeText({ text: '' })
     }, [])
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const selected = e.target.files?.[0] || null
-        setFile(selected)
+    const pickFile = async () => {
+        if (uploading) return
 
-        if (selected) {
-            // Detect file type
-            const mimeType = selected.type
+        // Check if File System Access API is available (Chrome 86+)
+        if (!('showOpenFilePicker' in window)) {
+            alert('File picker requires Chrome 86+. Use right-click context menu instead.')
+            return
+        }
+
+        try {
+            const [fileHandle] = await window.showOpenFilePicker({
+                types: [
+                    {
+                        description: 'Images, Videos, Documents',
+                        accept: {
+                            'image/*': ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'],
+                            'video/*': ['.mp4', '.webm', '.mov', '.avi'],
+                            'text/plain': ['.txt', '.md'],
+                            'application/pdf': ['.pdf'],
+                        },
+                    },
+                ],
+                multiple: false,
+            })
+
+            const selectedFile = await fileHandle.getFile()
+            
+            // File size limit (100MB)
+            if (selectedFile.size > 100 * 1024 * 1024) {
+                alert(`File too large (${(selectedFile.size / 1024 / 1024).toFixed(1)} MB). Max 100MB.`)
+                return
+            }
+
+            setFile(selectedFile)
+            
+            // Auto-detect type
+            const mimeType = selectedFile.type
             if (mimeType.startsWith('text/') || mimeType === 'application/pdf') {
                 setUploadType('text')
             } else if (mimeType.startsWith('image/')) {
                 setUploadType('image')
             } else if (mimeType.startsWith('video/')) {
                 setUploadType('video')
+            } else {
+                setUploadType('image') // default fallback
             }
+
+        } catch (error: any) {
+            if (error.name !== 'AbortError') {
+                console.error('File picker error:', error)
+            }
+            // User cancelled or dismissed picker
         }
     }
 
@@ -58,16 +96,20 @@ export default function Popup() {
             setLastType(uploadType)
 
             // Save to storage
-            await chrome.storage.local.set({
-                lastResult: result,
-                lastType: uploadType,
-                timestamp: Date.now()
+            await new Promise<void>((resolve) => {
+                chrome.storage.local.set({
+                    lastResult: result,
+                    lastType: uploadType,
+                    timestamp: Date.now()
+                }, () => resolve())
             })
 
-            // Clear file selection
-            setFile(null)
-            setUploadType(null)
-            setShowUpload(false)
+            // Clear file selection after success
+            setTimeout(() => {
+                setFile(null)
+                setUploadType(null)
+            }, 2000)
+
         } catch (error) {
             console.error('Upload failed:', error)
             setLastResult({
@@ -127,33 +169,30 @@ export default function Popup() {
                 {/* Upload Section */}
                 {showUpload && (
                     <div className="bg-gray-800 rounded-lg p-4 border border-gray-700 space-y-3">
-                        <input
-                            type="file"
-                            onChange={handleFileChange}
-                            accept=".txt,.md,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp,.mp4,.webm,.mov,.avi"
-                            className="block w-full text-sm text-gray-400
-                                file:mr-4 file:py-2 file:px-4
-                                file:rounded-lg file:border-0
-                                file:text-sm file:font-semibold
-                                file:bg-blue-600 file:text-white
-                                hover:file:bg-blue-700
-                                file:cursor-pointer cursor-pointer"
-                        />
+                        <button
+                            onClick={pickFile}
+                            disabled={uploading}
+                            className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:cursor-not-allowed rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 border border-blue-500"
+                        >
+                            <span className="material-symbols-outlined">folder_open</span>
+                            {uploading ? 'Loading...' : 'Choose File'}
+                        </button>
 
                         {file && (
                             <div className="space-y-3">
-                                <div className="text-sm text-gray-400">
-                                    <span className="text-white font-medium">{file.name}</span>
-                                    <span className="ml-2 text-xs px-2 py-1 bg-gray-700 rounded">
-                                        {uploadType?.toUpperCase()}
-                                    </span>
+                                <div className="text-sm text-gray-400 p-3 bg-gray-900/50 rounded-lg border border-gray-600">
+                                    <div className="text-white font-medium truncate">{file.name}</div>
+                                    <div className="flex items-center gap-3 mt-1 text-xs">
+                                        <span className="px-2 py-1 bg-blue-900/50 rounded">
+                                            {uploadType?.toUpperCase()}
+                                        </span>
+                                        <span>({(file.size / 1024).toFixed(1)} KB)</span>
+                                    </div>
                                 </div>
                                 <button
                                     onClick={handleUpload}
                                     disabled={uploading}
-                                    className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg font-semibold
-                                        disabled:opacity-50 disabled:cursor-not-allowed transition-colors
-                                        flex items-center justify-center gap-2"
+                                    className="w-full py-2 px-4 bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                                 >
                                     <span className="material-symbols-outlined text-sm">
                                         {uploading ? 'hourglass_empty' : 'analytics'}
@@ -175,7 +214,7 @@ export default function Popup() {
                             </h2>
                             <button
                                 onClick={clearResult}
-                                className="text-xs text-gray-400 hover:text-white transition-colors"
+                                className="text-xs text-gray-400 hover:text-white transition-colors p-1 hover:bg-gray-700 rounded"
                             >
                                 Clear
                             </button>
@@ -190,10 +229,11 @@ export default function Popup() {
                                 {/* Result Badge */}
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs text-gray-400">Result:</span>
-                                    <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 ${isAIGenerated(lastResult)
+                                    <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 ${
+                                        isAIGenerated(lastResult)
                                             ? 'bg-red-900/40 text-red-300 border border-red-700'
                                             : 'bg-green-900/40 text-green-300 border border-green-700'
-                                        }`}>
+                                    }`}>
                                         <span className="material-symbols-outlined text-sm">
                                             {isAIGenerated(lastResult) ? 'smart_toy' : 'person'}
                                         </span>
@@ -209,8 +249,9 @@ export default function Popup() {
                                     </div>
                                     <div className="w-full bg-gray-700 rounded-full h-1.5">
                                         <div
-                                            className={`h-1.5 rounded-full ${isAIGenerated(lastResult) ? 'bg-red-500' : 'bg-green-500'
-                                                }`}
+                                            className={`h-1.5 rounded-full transition-all ${
+                                                isAIGenerated(lastResult) ? 'bg-red-500' : 'bg-green-500'
+                                            }`}
                                             style={{ width: `${lastResult.confidence * 100}%` }}
                                         />
                                     </div>
@@ -233,7 +274,7 @@ export default function Popup() {
 
                                 {/* Text preview */}
                                 {lastResult.preview && (
-                                    <div className="text-xs text-gray-400 bg-gray-900/50 p-2 rounded">
+                                    <div className="text-xs text-gray-400 bg-gray-900/50 p-2 rounded truncate max-h-20 overflow-y-auto">
                                         {lastResult.preview}
                                     </div>
                                 )}
@@ -264,7 +305,7 @@ export default function Popup() {
                             </li>
                             <li className="flex items-start gap-2">
                                 <span className="material-symbols-outlined text-green-400 text-sm mt-0.5">check_circle</span>
-                                <span>Or upload files manually using the button above</span>
+                                <span>Or click "Upload File Manually" above</span>
                             </li>
                         </ul>
                     </div>

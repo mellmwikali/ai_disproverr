@@ -150,7 +150,7 @@
         return { success: false, error: "Video is not playing or has no frames to capture." };
       }
       if (e instanceof DOMException && e.name === "SecurityError") {
-        return { success: false, error: "Video is cross-origin or DRM-protected. Cannot capture frames." };
+        return { success: false, error: "Video cannot be accessed due to browser security restrictions (local/DRM/cross-origin)." };
       }
       return { success: false, error: "Failed to capture video frame." };
     }

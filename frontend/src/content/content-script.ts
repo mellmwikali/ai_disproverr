@@ -162,7 +162,7 @@ async function imageElementToBase64(img: HTMLImageElement): Promise<{ success: b
     // Wait for image to load if not already
     if (!img.complete) {
         await new Promise<void>((resolve, reject) => {
-            img.onload = resolve
+            img.onload = () => resolve()
             img.onerror = () => reject(new Error('Image failed to load'))
             // Trigger reload if needed
             if (!img.src) reject(new Error('Image has no src'))
@@ -221,7 +221,7 @@ async function captureVideoFrame(video: HTMLVideoElement): Promise<{ success: bo
             return { success: false, error: 'Video is not playing or has no frames to capture.' }
         }
         if (e instanceof DOMException && e.name === 'SecurityError') {
-            return { success: false, error: 'Video is cross-origin or DRM-protected. Cannot capture frames.' }
+            return { success: false, error: 'Video cannot be accessed due to browser security restrictions (local/DRM/cross-origin).' }
         }
         return { success: false, error: 'Failed to capture video frame.' }
     }

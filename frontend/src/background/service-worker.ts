@@ -1,6 +1,6 @@
 /// <reference types="chrome"/>
 
-import { analyzeText, analyzeImage, analyzeVideo } from "../../lib/api";
+import { analyzeText, analyzeImage, analyzeVideo, analyzeImageBase64, analyzeVideoBase64 } from "../../lib/api";
 
 chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.create({
@@ -63,26 +63,50 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
                         return
                     }
 
-                    // Convert base64 back to a file and send to backend
-                    const file = base64ToFile(
-                        captured.data!,
-                        captured.mimeType || (isVideoUrl ? 'video/mp4' : 'image/png'),
-                        isVideoUrl ? 'captured-video.mp4' : 'captured-image.png'
-                    )
-
-                    // if content script captured a frame from streamed video,
-                    // the mimetype will be image/png -> send to image classifier
-                    if (captured.mimeType?.startsWith('image/') && isVideoUrl) {
-                        console.log('Streamed video: sending captured frame to image classifier')
-                        result = await analyzeImage(URL.createObjectURL(file))
-                        mediaType = 'video (frame)'
+                    if (captured.mimeType?.startsWith('image/')){
+                        // Either an image of vide0 frame captured as image
+                        result = await analyzeImageBase64(
+                            captured.data!,
+                            captured.mimeType,
+                            isVideoUrl ? 'video-frame.png' : 'captured-image.png'
+                        )
+                        mediaType = isVideoUrl ? 'video (frame)' : ' image'
                     } else if (isVideoUrl) {
-                        result = await analyzeVideo(URL.createObjectURL(file))
+                        result = await analyzeVideoBase64(
+                            captured.data!,
+                            captured.mimeType || 'video/mp4',
+                            'captured-video.mp4'
+                        )
                         mediaType = 'video'
                     } else {
-                        result = await analyzeImage(URL.createObjectURL(file))
+                        result = await analyzeImageBase64(
+                            captured.data!,
+                            captured.mimeType || 'image/png',
+                            'captured-image.png'
+                        )
                         mediaType = 'image'
                     }
+
+                    // // Convert base64 back to a file and send to backend
+                    // const file = base64ToFile(
+                    //     captured.data!,
+                    //     captured.mimeType || (isVideoUrl ? 'video/mp4' : 'image/png'),
+                    //     isVideoUrl ? 'captured-video.mp4' : 'captured-image.png'
+                    // )
+
+                    // // if content script captured a frame from streamed video,
+                    // // the mimetype will be image/png -> send to image classifier
+                    // if (captured.mimeType?.startsWith('image/') && isVideoUrl) {
+                    //     console.log('Streamed video: sending captured frame to image classifier')
+                    //     result = await analyzeImage(URL.createObjectURL(file))
+                    //     mediaType = 'video (frame)'
+                    // } else if (isVideoUrl) {
+                    //     result = await analyzeVideo(URL.createObjectURL(file))
+                    //     mediaType = 'video'
+                    // } else {
+                    //     result = await analyzeImage(URL.createObjectURL(file))
+                    //     mediaType = 'image'
+                    // }
                 }
                 break
         }
@@ -145,16 +169,16 @@ function requestContentScriptCapture(tabId: number, srcUrl: string, mediaType: s
     })
 }
 
-// Helper: Convert base64 string to a File object
-function base64ToFile(base64: string, mimeType: string, filename: string): File {
-    const binaryString = atob(base64)
-    const bytes = new Uint8Array(binaryString.length)
-    for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i)
-    }
-    const blob = new Blob([bytes], { type: mimeType })
-    return new File([blob], filename, { type: mimeType })
-}
+// // Helper: Convert base64 string to a File object
+// function base64ToFile(base64: string, mimeType: string, filename: string): File {
+//     const binaryString = atob(base64)
+//     const bytes = new Uint8Array(binaryString.length)
+//     for (let i = 0; i < binaryString.length; i++) {
+//         bytes[i] = binaryString.charCodeAt(i)
+//     }
+//     const blob = new Blob([bytes], { type: mimeType })
+//     return new File([blob], filename, { type: mimeType })
+// }
 
 // Helper: Set extension badge
 function setBadge(text: string, color: string): void {
@@ -166,7 +190,7 @@ function setBadge(text: string, color: string): void {
 function showNotification(title: string, message: string): void {
     chrome.notifications.create({
         type: 'basic',
-        iconUrl:chrome.runtime.getURL('cions/icon-48.png'),
+        iconUrl:chrome.runtime.getURL('icons/icon-48.png'),
         title,
         message,
     })

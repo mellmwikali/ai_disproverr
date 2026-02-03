@@ -41,6 +41,23 @@ async function build() {
         process.exit(1)
     }
 
+    // Bundle content script
+    console.log('Bundling content script')
+    try {
+        await esbuild.build({
+            entryPoints: ['src/content/content-script.ts'],
+            bundle: true,
+            outfile: path.join(extensionDir, 'content-script.js'),
+            platform: 'browser',
+            target: 'es2020',
+            format: 'iife',
+        })
+        console.log('Content script bundled')
+    } catch (error) {
+        console.error('Content script bundling failed:', error)
+        process.exit(1)
+    }
+
     const popupHtmlSrc = path.join(outDir, 'popup/page.html')
     const popupHtmlDest = path.join(extensionDir, 'popup.html')
     if (fs.existsSync(popupHtmlSrc)) {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { analyzeFile } from '../../lib/api'
 import type { AnalysisResult, MediaType } from '../../lib/types'
 
@@ -17,6 +17,8 @@ export default function Popup() {
     const [uploading, setUploading] = useState(false)
     const [uploadType, setUploadType] = useState<MediaType | null>(null)
     const [showUpload, setShowUpload] = useState(false)
+    
+    const fileInputRef = useRef<HTMLInputElement>(null)
 
     // Load last result from storage
     useEffect(() => {
@@ -150,23 +152,25 @@ export default function Popup() {
                 {showUpload && (
                     <div className="bg-gray-800 rounded-lg p-4 border border-gray-700 space-y-3">
                         {/* File Input - styled as button */}
-                        <label className="block">
+                        <div className="block">
                             <input
+                                ref={fileInputRef}
                                 type="file"
                                 onChange={handleFileChange}
                                 disabled={uploading}
                                 accept=".txt,.md,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp,.mp4,.webm,.mov,.avi"
                                 className="hidden"
-                                id="file-input"
                             />
-                            <div
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={uploading}
                                 className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:cursor-not-allowed rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 border border-blue-500 cursor-pointer"
-                                onClick={() => document.getElementById('file-input')?.click()}
                             >
                                 <span className="material-symbols-outlined">folder_open</span>
                                 {uploading ? 'Loading...' : 'Choose File'}
-                            </div>
-                        </label>
+                            </button>
+                        </div>
 
                         {file && (
                             <div className="space-y-3">

@@ -1,5 +1,4 @@
 .venv/
-backend/final_models/*
 backend/final_models.rar
 backend/media/*
 disprover/__pycache__/*

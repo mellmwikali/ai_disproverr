@@ -1,3 +1,19 @@
+"""
+This module contains the code for loading the HuggingFace transformer model to be used for making inference on the data sent to the text_classifier endpoint
+
+Parameters:
+    tokenizer: HuggingFace tokenizer that converts text into tokens
+    model: The Huggingface finetuned text classifier
+    device: Hardware target (GPU/CPU)
+    MAX_LENGTH: Max input tokens
+    LABEL_NAMES: Output mapping that converts model predictions to readable labels
+
+Functions:
+    load_active_model(): Loads the hyperparameters for the currently active model
+    load_model(): Loads the model and its tokenizer
+    reload_model(): Reloads model
+"""
+
 import torch
 import os
 from transformers import AutoTokenizer, AutoModelForSequenceClassification

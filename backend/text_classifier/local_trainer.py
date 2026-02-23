@@ -35,20 +35,16 @@ from text_classifier.models import Dataset
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 PROD_MODEL_DIR = BASE_DIR / "final_models" / "text_model"
-# print(BASE_DIR)
-# print(PROD_MODEL_DIR)
 
 # Where to save new fine-tuned models
 EXPERIMENTS_DIR = BASE_DIR / "finetuned_models"
 EXPERIMENTS_DIR.mkdir(exist_ok=True)
-# print(EXPERIMENTS_DIR)
 
 # Name for the run
 timestamp = datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
 RUN_NAME = f"ai_text_classifier_{timestamp}"
 OUTPUT_MODEL_DIR = EXPERIMENTS_DIR / "text_models" / RUN_NAME
 OUTPUT_MODEL_DIR.mkdir(exist_ok=True)
-# print(OUTPUT_MODEL_DIR)
 
 # take the filename from the command line
 parser = argparse.ArgumentParser(description="Fine-tune AI text classifier by filename")

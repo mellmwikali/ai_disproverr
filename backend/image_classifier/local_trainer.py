@@ -1,3 +1,7 @@
+"""
+This module implements the functionality of finetuning a model using data uploaded in the admin interface
+"""
+
 import json
 import zipfile
 import rarfile
@@ -30,13 +34,35 @@ BASE_DIR = Path(settings.BASE_DIR)
 MEDIA_ROOT = Path(settings.MEDIA_ROOT)
 
 class Command(BaseCommand):
+    """
+    A custom Django management command that re-trains an AI image classifier (ResNet50) using hyperparameters from active.json and a specific ImageDataset.
+    
+    Methods:
+        add_arguments(): Defines the command-line arguments the command accepts
+        handle():
+    """
     help = 'Retrain model using active.json hyperparameters'
 
     def add_arguments(self, parser):
+        """
+        Sets up the CLI interface so users can pass flags for the datasets and output directory
+        
+        Parameters:
+            self: The Command class instance
+            parser: argparse.ArgumentParser object
+        """
         parser.add_argument('--dataset-id', type=int, help='Specific ImageDataset ID (optional)')
         parser.add_argument('--output-dir', type=str, default=f'finetuned_models', help='Output directory for finetuned model')
     
     def handle(self, *args, **options):
+        """
+        The method that contains the main execution logic for the retraining workflow, from loading dataset to saving the final model.
+
+        Parameters:
+            self: The Command class instance
+            *args: Positional arguments
+            **options: Named arguments from add_arguments()
+        """
         dataset_id = options['dataset_id']
         if not dataset_id:
             self.stdout.write(self.style.ERROR("--dataset-id required!"))

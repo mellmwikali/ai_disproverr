@@ -1,3 +1,15 @@
+"""
+A module that loads a PyTorch image classification model (ResNet50) making it globally available for fast inference requests
+
+Parameters:
+    model: The Pytorch neural network
+    device: Hardware target (GPU/CPU)
+    transform: Image processing pipeline (resizes/normalizes images for model input)
+    LABEL_NAMES: Output mapping that converts model predictions to readable labels
+
+Methods:
+    load_image_model(): Loads the active Pytorch image classification model by reading model paths and config from the database, building a custom ResNet50 architecture, loading trained weights to GPU/CPU, and setting up image preprocessing transforms.
+"""
 import torch
 import torch.nn as nn
 from torchvision import transforms, models
@@ -6,17 +18,10 @@ from pathlib import Path
 import json
 from pathlib import Path
 from django.conf import settings
-# import os
-# import django
-
-# os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'ai_disprover.settings')
-# django.setup()
-
-# from image_classifier.models import BaselineModel   
+  
 from .models import BaselineModel   
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-# print(BASE_DIR)
 
 # globals loaded once at startup
 model = None
@@ -26,6 +31,9 @@ LABEL_NAMES = {0: "Human Generated", 1: "AI Generated"}
 
 
 def load_image_model():
+    """
+    Loads the Pytorch model into memory
+    """
     global model, device, transform
 
     active_config = BaselineModel.objects.get(is_active=True)
@@ -68,24 +76,3 @@ def load_image_model():
 
     model = model_base
     print(f"Loaded {config['name']} from {model_path}")
-
-    # model = models.resnet50(weights=None)
-    # in_features = model.fc.in_features
-    # model.fc = nn.Sequential(
-    #     nn.Linear(in_features, 512),
-    #     nn.ReLU(),
-    #     nn.Dropout(0.5),
-    #     nn.Linear(512, 2) # NUM_CLASSES=2
-    # )
-
-    # model.load_state_dict(torch.load(model_path, map_location=device))
-    # model.to(device)
-    # model.eval()
-
-    # transform = transforms.Compose([
-    #     transforms.Resize((224, 224)),
-    #     transforms.ToTensor(),
-    #     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-    # ])
-
-    # print(f"Image model loaded from {model_path} on {device}")

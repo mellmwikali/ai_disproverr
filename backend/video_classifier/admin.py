@@ -1,3 +1,5 @@
+"""This module contains the code for the video classification model Django admin interface"""
+
 from django.contrib import admin
 from django import forms
 from .models import VideoTrainingConfig, VideoBaselineModel, VideoDataset
@@ -9,6 +11,7 @@ BASE_DIR = Path(__file__).parents[1]
 
 # Register your models here.
 class VideoHyperparamForm(forms.ModelForm):
+    """A ModelForm that adds custom video training fields beyond the model's database fields"""
     clip_len = forms.IntegerField(initial=16, min_value=8, max_value=32)
     frame_size = forms.IntegerField(initial=112, min_value=64, max_value=224)
     batch_size = forms.IntegerField(initial=8, min_value=1, max_value=16)
@@ -24,10 +27,43 @@ class VideoBaselineModelAdmin(admin.ModelAdmin):
     readonly_fields = ['name', 'config_clip_len', 'config_frame_size', 'config_batch_size', 'config_lr', 'config_epochs']
     exclude = ['model_path', 'config_path']
 
-    def has_add_permission(self, request): return False
-    def has_delete_permission(self, request, obj=None): return False
-    def has_change_permission(self, request, obj=None): return False
+    def has_add_permission(self, request):
+        """
+        Completely disables the ADD button for the current model when set to False
+
+        Parameters:
+            self: the admin class instance
+            request: the current HTTP request
+        """
+        return False
+    def has_delete_permission(self, request, obj=None):
+        """
+        Completely disables deletion for the current model in the Django admin when set to False
+
+        Parameters:
+            self: the admin class instance
+            request: the current HTTP request
+            obj: actual model instance being edited. If none, Django checks general change permission and if not none, it checks object-level permission
+        """
+        return False
+    def has_change_permission(self, request, obj=None):
+        """
+        Completely disables editing for the current model in the Django admin when set to False
+
+        Parameters:
+            self: the admin class instance
+            request: the current HTTP request
+            obj: actual model instance being edited. If none, Django checks general change permission and if not none, it checks object-level permission
+        """
+        return False
     def config_clip_len(self, obj):
+        """
+        Django admin column that reads clip_len from each config's JSON file and shows it in the table. Fas back to 16 if JSON missing/corrupted
+
+        Parameters:
+            self - VideoTrainingConfigAdmin instance
+            obj - Single VideoTrainingConfig row
+        """
         try:
             config = json.loads((BASE_DIR / obj.config_path).read_text())
             return config.get('clip_len', 16)
@@ -35,6 +71,9 @@ class VideoBaselineModelAdmin(admin.ModelAdmin):
     config_clip_len.description = 'Clip Length'
 
     def config_frame_size(self, obj):
+        """
+        Django admin column that reads frame_size from each config's JSON file and displays it in the table. Falls back to 112 if the file is missing/corrupt
+        """
         try:
             config = json.loads((BASE_DIR / obj.config_path).read_text())
             return config.get('frame_size', 112)
@@ -43,6 +82,9 @@ class VideoBaselineModelAdmin(admin.ModelAdmin):
     config_frame_size.short_description = 'Frame Size'
 
     def config_batch_size(self, obj):
+        """
+        Django admin column that reads batch_size from each config's JSON file and displays it in the table. Falls back to 8 if the file is missing/corrupt
+        """
         try:
             config = json.loads((BASE_DIR / obj.config_path).read_text())
             return config.get('batch_size', 8)
@@ -51,6 +93,9 @@ class VideoBaselineModelAdmin(admin.ModelAdmin):
     config_batch_size.short_description = 'Batch Size'
 
     def config_lr(self, obj):
+        """
+        Django admin column that reads learning_rate from each config's JSON file and displays it in the table. Falls back to 0.0001 if file is missing/corrupt
+        """
         try:
             config = json.loads((BASE_DIR / obj.config_path).read_text())
             return config.get('learning_rate', '0.0001')
@@ -59,6 +104,9 @@ class VideoBaselineModelAdmin(admin.ModelAdmin):
     config_lr.short_description = 'Learning Rate'
 
     def config_epochs(self, obj):
+        """
+        Django admin column that reads epochs from each config's JSON file and displays it in the table. Falls back to 5 if the file is missing/corrupt
+        """
         try:
             config = json.loads((BASE_DIR / obj.config_path).read_text())
             return config.get('epochs', 5)
@@ -68,9 +116,25 @@ class VideoBaselineModelAdmin(admin.ModelAdmin):
 
 @admin.register(VideoTrainingConfig)
 class VideoTrainingConfigAdmin(admin.ModelAdmin):
+    """
+    A Django admin that pre-populates froms from JSON configs and auto-generates active.json when saving active configs.
+
+    Methods:
+        get_form(): Lets you customize or control the form class that the admin uses
+        save_model(): Lets you control what happens when an object is saved
+    """
     form = VideoHyperparamForm
 
     def get_form(self, request, obj=None, **kwargs):
+        """
+        A form pre-population that loads current config values into the admin form fields
+
+        Parameters:
+            self: The TrainingConfigAdmin class instance
+            request: Current HTTP request
+            obj: model instance being edited (None for add form)
+            **kwargs: Extra arguments passed to form construction
+        """
         form_class = super().get_form(request, obj, **kwargs)
 
         # Load baseline for ADD, active.json for EDIT
@@ -91,6 +155,16 @@ class VideoTrainingConfigAdmin(admin.ModelAdmin):
         return form_class
     
     def save_model(self, request, obj, form, change):
+        """
+        Auto generates actve.json when admin saves a config with is_active=True, merging form hyperparameters with baseline config
+
+        Parameters:
+            self: the admin class instance
+            request: HTTP request (for user messages)
+            obj: TrainingConfig instance being saved
+            form: Validated form with cleaned data
+            change: True if editing existing object, False if creating new
+        """
         if obj.is_active:
             # Load video baseline + override
             baseline_path = BASE_DIR / "final_models" / "video_model" / "config.json"
@@ -117,6 +191,12 @@ class VideoTrainingConfigAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 class VideoDatasetForm(forms.ModelForm):
+    """
+    This is a Django admin form for VideoDataset that validates ZIPRAR uploads with strict structure checking before saving to database.
+
+    Methods:
+        clean_zip_file(): Custom form validation for zip_file field that checks file extension + dataset structure before allowing save
+    """
     class Meta:
         model = VideoDataset
         fields = '__all__'
@@ -142,6 +222,13 @@ class VideoDatasetForm(forms.ModelForm):
 
 @admin.register(VideoDataset)
 class VideoDatasetAdmin(admin.ModelAdmin):
+    """
+    A Django admin for validated video dataset uploads with readonly protection and inline validation
+
+    Methods:
+        archive_type(): Django admin list_display column
+        get_readonly_fields(): Dynamically locks zip_file on Edit to prevent accidental dataset replacement
+    """
     form = VideoDatasetForm
     list_display = ['name', 'zip_file', 'created_at']
     list_filter = ['created_at']
@@ -178,9 +265,3 @@ class VideoDatasetAdmin(admin.ModelAdmin):
         if obj: # Editing existing object
             return self.readonly_fields + ['zip_file']
         return self.readonly_fields
-
-    # def formfield_for_deferred_choices(self, db_field, request, **kwargs):
-    #     """Disable file change for existing objects"""
-    #     if db_field.name == 'zip_file' and kwargs.get('obj'):
-    #         kwargs['widget'] = forms.FileInput(attrs={'disabled': True})
-    #     return super().formfield_for_deferred_choices(db_field, request, **kwargs)

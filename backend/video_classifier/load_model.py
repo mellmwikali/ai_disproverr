@@ -1,3 +1,7 @@
+"""
+This module contains the code for loading the pretrained ResNet3D-18 for Deepdake detection.
+"""
+
 import torch
 import torch.nn as nn
 import torchvision.models.video as video_models

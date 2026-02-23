@@ -1,6 +1,9 @@
+"""
+A onetime setup script that creates the initial training parameters file as the video model was created as a .pth rather than a safetensors file hence, there is need to recreate the initial configuration file to use as a baseline
+"""
+
 from pathlib import Path
 import json
-import os
 
 
 BASE_DIR = Path(__file__).parents[1]

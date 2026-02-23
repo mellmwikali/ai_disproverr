@@ -1,3 +1,7 @@
+"""
+Local script that can be used to finetune the video model on datasets uploaded in the admin interface
+"""
+
 import os
 import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'ai_disprover.settings')

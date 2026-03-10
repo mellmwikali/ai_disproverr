@@ -203,7 +203,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         break;
     }
     if (result) {
-      const isAI = result.predicted_label === "ai_generated" || result.predicted_label === "ai" || result.prediction === "Fake";
+      const isAI = result.predicted_label === "AI Generated" || result.prediction === "AI Generated" || result.prediction === "Fake";
       setBadge(isAI ? "AI" : "OK", isAI ? "#EF4444" : "#10B981");
       const titles = {
         "text": "Text Analysis Complete",

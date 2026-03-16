@@ -4,7 +4,7 @@ from django.db import models
 import zipfile
 import rarfile
 import tempfile
-import shutil
+from pathlib import Path
 import os
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
@@ -18,8 +18,9 @@ class VideoBaselineModel(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.pk:
-            self.model_path = "final_models/video_model/best_model_iteration05.pth"
-            self.config_path = "final_models/video_model/config.json"
+            BASE_DIR = Path(__file__).resolve().parents[1]
+            self.model_path = str(BASE_DIR / "final_models" / "video_model" /"best_model_iteration05.pth")
+            self.config_path = str(BASE_DIR / "final_models" / "video_model" / "config.json")
         super().save(*args, **kwargs)
     
     def __str__(self):

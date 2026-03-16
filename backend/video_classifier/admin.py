@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from django.contrib import messages
 
-BASE_DIR = Path(__file__).parents[1]
+BASE_DIR = Path(__file__).resolve().parents[1]
 
 # Register your models here.
 class VideoHyperparamForm(forms.ModelForm):

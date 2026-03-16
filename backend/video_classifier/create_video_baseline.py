@@ -6,7 +6,7 @@ from pathlib import Path
 import json
 
 
-BASE_DIR = Path(__file__).parents[1]
+BASE_DIR = Path(__file__).resolve().parents[1]
 # print(BASE_DIR)
 
 video_config = {

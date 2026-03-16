@@ -13,16 +13,15 @@ def load_video_model():
     """Load R3D-18 model - bulletproof standalone function"""
     print("Starting model load...")
 
-    BASE_DIR = Path(settings.BASE_DIR)
+    BASE_DIR = Path(__file__).resolve().parents[1]
     active_path = BASE_DIR / "video_classifier" / "config" / "active.json"
 
     if active_path.exists():
         config = json.loads(active_path.read_text())
-        model_path = config.get('model_path', 'final_models/video_model/best_model_iteration05.pth')
+        model_path_str = config.get('model_path', 'final_models/video_model/best_model_iteration05.pth')
+        model_path = BASE_DIR / model_path_str
     else:
-        model_path = 'final_models/video_model/best_model_iteration05.pth'
-    
-    model_path = BASE_DIR / model_path
+        model_path = BASE_DIR / "final_models" / "video_model" / "best_model_iteration05.pth"
 
     print(f"Model path: {model_path} (exists: {model_path.exists()})")
 

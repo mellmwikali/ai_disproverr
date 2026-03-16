@@ -1,3 +1,7 @@
+"""
+Local script that can be used to finetune the video model on datasets uploaded in the admin interface
+"""
+
 import os
 import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'ai_disprover.settings')
@@ -22,8 +26,9 @@ from django.core.management.base import BaseCommand
 from datetime import datetime
 import numpy as np
 from video_classifier.models import VideoDataset
+from pathlib import Path
 
-BASE_DIR = Path(settings.BASE_DIR)
+BASE_DIR = Path(__file__).resolve().parents[1]
 
 class Deepfake3dDataset(Dataset):
     """Extract 16-frame clips from videos"""
@@ -69,7 +74,7 @@ class Deepfake3dDataset(Dataset):
 class Command(BaseCommand):
     help = 'Finetune video 3D CNN using active.json + ImageDataset'
 
-    def add_Arguments(self, parser):
+    def add_arguments(self, parser):
         parser.add_argument('--dataset-id', type=int, required=True, help='ImageDataset ID containing video ZIP/RAR')
         
     def handle(self, *args, **options):
@@ -168,7 +173,7 @@ class Command(BaseCommand):
 
             pbar = tqdm(train_loader, desc=f"Video Epoch {epoch+1}/{NUM_EPOCHS}")
             for inputs, labels in pbar:
-                inputs, labels - inputs.to(device), labels.to(device)
+                inputs, labels = inputs.to(device), labels.to(device)
 
                 optimizer.zero_grad()
                 outputs = model(inputs)
@@ -183,7 +188,7 @@ class Command(BaseCommand):
             self.stdout.write(f"Epoch {epoch+1}: Loss={avg_train_loss:.4f}")
 
             # Save best model to timestamped folder
-            if avg_train_loss < best_val_accuracy or epoch == 0:
+            if avg_train_loss > best_val_accuracy or epoch == 0:
                 best_val_accuracy = avg_train_loss
 
                 finetuned_dir = BASE_DIR / "finetuned_models" / "video_models"

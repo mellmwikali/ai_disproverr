@@ -17,8 +17,9 @@ class BaselineModel(models.Model):
     
     def save(self, *args, **kwargs):
         if not self.pk:
-            self.model_path = str(BASE_DIR / "backend" / "final_models" / "image_model" / "best_ai_detector_model.pth")
-            self.config_path = str(BASE_DIR / "backend" / "final_models" / "image_model" / "config.json")
+            BASE_DIR = Path(__file__).resolve().parents[1]
+            self.model_path = str(BASE_DIR / "final_models" / "image_model" / "best_ai_detector_model.pth")
+            self.config_path = str(BASE_DIR / "final_models" / "image_model" / "config.json")
             super().save(*args, **kwargs)
     
     def __str__(self):

@@ -1,12 +1,7 @@
 """Module containing the model processing logic for the image data sent from the client"""
 
-from django.shortcuts import render
-import json
-import base64
-import io
-from django.http import JsonResponse, HttpResponseBadRequest
+from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.decorators import api_view
 from PIL import Image
 import torch

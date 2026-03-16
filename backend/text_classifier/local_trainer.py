@@ -12,7 +12,6 @@ import json
 from pathlib import Path
 import evaluate
 import numpy as np
-import torch
 from datetime import datetime
 from datasets import load_dataset
 from transformers import (
@@ -25,7 +24,6 @@ from transformers import (
 
 # add Django to Python path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-# print(Path(__file__).resolve().parents[1])
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "disprover.settings")
 
 import django

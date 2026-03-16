@@ -1,7 +1,6 @@
 """This module contains all the code for the text classifier models"""
 
 from django.db import models
-import json
 
 # Create your models here.
 class ModelConfig(models.Model):

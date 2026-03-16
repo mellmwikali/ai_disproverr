@@ -1,24 +1,26 @@
+"""
+This module contains the code for loading the pretrained ResNet3D-18 for Deepdake detection.
+"""
+
 import torch
 import torch.nn as nn
 import torchvision.models.video as video_models
 from pathlib import Path
-from django.conf import settings
 import json
 
 def load_video_model():
     """Load R3D-18 model - bulletproof standalone function"""
     print("Starting model load...")
 
-    BASE_DIR = Path(settings.BASE_DIR)
+    BASE_DIR = Path(__file__).resolve().parents[1]
     active_path = BASE_DIR / "video_classifier" / "config" / "active.json"
 
     if active_path.exists():
         config = json.loads(active_path.read_text())
-        model_path = config.get('model_path', 'final_models/video_model/best_model_iteration05.pth')
+        model_path_str = config.get('model_path', 'final_models/video_model/best_model_iteration05.pth')
+        model_path = BASE_DIR / model_path_str
     else:
-        model_path = 'final_models/video_model/best_model_iteration05.pth'
-    
-    model_path = BASE_DIR / model_path
+        model_path = BASE_DIR / "final_models" / "video_model" / "best_model_iteration05.pth"
 
     print(f"Model path: {model_path} (exists: {model_path.exists()})")
 
@@ -47,6 +49,6 @@ def load_video_model():
     except Exception as e:
         print(f"Checkpoint failed: {e} - using fallback")
         model = video_models.r3d_18(weights=None)
-        model.fc = nn.Linear(model.fc.in_Features, 2)
+        model.fc = nn.Linear(model.fc.in_features, 2)
         model.eval()
         return model

@@ -30,7 +30,7 @@ django.setup()
 
 from image_classifier.models import ImageDataset
 
-BASE_DIR = Path(settings.BASE_DIR)
+BASE_DIR = Path(__file__).resolve().parents[1]
 MEDIA_ROOT = Path(settings.MEDIA_ROOT)
 
 class Command(BaseCommand):

@@ -6,7 +6,6 @@ import torch
 import torch.nn as nn
 import torchvision.models.video as video_models
 from pathlib import Path
-from django.conf import settings
 import json
 
 def load_video_model():
@@ -50,6 +49,6 @@ def load_video_model():
     except Exception as e:
         print(f"Checkpoint failed: {e} - using fallback")
         model = video_models.r3d_18(weights=None)
-        model.fc = nn.Linear(model.fc.in_Features, 2)
+        model.fc = nn.Linear(model.fc.in_features, 2)
         model.eval()
         return model

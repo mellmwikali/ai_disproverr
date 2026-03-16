@@ -39,7 +39,7 @@ EXPERIMENTS_DIR = BASE_DIR / "finetuned_models"
 EXPERIMENTS_DIR.mkdir(exist_ok=True)
 
 # Name for the run
-timestamp = datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
+timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 RUN_NAME = f"ai_text_classifier_{timestamp}"
 OUTPUT_MODEL_DIR = EXPERIMENTS_DIR / "text_models" / RUN_NAME
 OUTPUT_MODEL_DIR.mkdir(exist_ok=True)
@@ -53,7 +53,7 @@ args = parser.parse_args()
 dataset_path = None
 try:
     # look for the filename in media/datasets/
-    datasets_dir = Path("media/datasets")
+    datasets_dir = BASE_DIR / "media" / "datasets"
     dataset_path = datasets_dir / args.filename
 
     if not dataset_path.exists():

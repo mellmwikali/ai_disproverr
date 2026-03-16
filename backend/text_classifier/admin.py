@@ -37,9 +37,9 @@ class ModelConfigAdmin(admin.ModelAdmin):
                 'num_epochs': config.num_epochs,
                 **config.config_json
             }
-            current_file = Path(__file__).resolve()
-            current_dir = current_file.parent
-            data_file = current_dir / "configs" / "active.json"
+            BASE_DIR = Path(__file__).resolve().parents[1]
+            configs_dir = BASE_DIR / "text_classifier" / "configs"
+            data_file = configs_dir / "active.json"
             with open(data_file, 'w') as f:
                 json.dump(config_data, f)
             self.message_user(request, f"Applied config: {config.name}")

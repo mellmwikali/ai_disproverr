@@ -171,7 +171,6 @@ export default function UploadArea() {
                     </button>
                 </div>
             )}
-
             {status && !apiResponse && (
                 <div className="mt-6 p-4 rounded-xl bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-200 text-center">
                     {status}

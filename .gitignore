@@ -8,3 +8,9 @@ db.sqlite3
 text_classifier/__pycache__/*
 image_classifier/__pycache__/*
 image_classifier/migrations/__pycache__/*
+backend/venv/
+venv/
+node_modules/
+*.pyd
+*.dll
+*.node

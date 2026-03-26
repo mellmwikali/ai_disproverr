@@ -178,7 +178,7 @@ export async function detectContent(req: DetectionRequest): Promise<DetectionRes
     const res = await fetch(endpoint, {
       method: "POST",
       body,
-      signal: AbortSignal.timeout(60_000), // Increased the timeout time to 120 seconds
+      signal: AbortSignal.timeout(120_000), // Increased the timeout time to 120 seconds
     });
 
     if (!res.ok) {

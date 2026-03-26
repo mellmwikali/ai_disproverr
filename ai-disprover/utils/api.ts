@@ -120,8 +120,14 @@ function buildRequestBody(req: DetectionRequest): FormData {
     formData.append("file", blob, req.filename ?? "input.png");
   } else if (req.type === "video") {
     // FIX: treat captured frame as PNG, not MP4
-    const blob = dataURLToBlob(req.content, "image/png");
-    formData.append("file", blob, req.filename ?? "frame.png");
+    // const blob = dataURLToBlob(req.content, "image/png");
+    // formData.append("file", blob, req.filename ?? "frame.png");
+
+    // Replaced this line
+    // Parser video dataURL -> video Blob with correct MIME
+    const mime = req.content.match(/data:([^;]+)/)?.[1] || "video/mp4"; // Extract from dataURL
+    const blob = dataURLToBlob(req.content, mime);
+    formData.append("file", blob, req.filename ?? "input.mp4")
   }
 
   return formData;
@@ -172,7 +178,7 @@ export async function detectContent(req: DetectionRequest): Promise<DetectionRes
     const res = await fetch(endpoint, {
       method: "POST",
       body,
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(120_000), // Increased the timeout time to 120 seconds
     });
 
     if (!res.ok) {

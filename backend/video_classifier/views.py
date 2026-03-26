@@ -38,9 +38,15 @@ def predict_video(request):
         return JsonResponse({
             'error': f'Invalid video type: {video_file.content_type}. Expected: {allowed_video_mimes}'
         }, status=400)
+    
+    # extract original extension dynamically or default to .mp4
+    original_name = video_file.name or 'upload'
+    _, ext = os.path.splitext(original_name)
+    if not ext or ext.lower() not in ['.mp4', '.webm', '.mov', '.av1']:
+        ext = '.mp4'
 
     # Process video -> 16-frame clip
-    with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
+    with tempfile.NamedTemporaryFile(mode='wb', suffix=ext, delete=False) as temp_video:
         for chunk in video_file.chunks():
             temp_video.write(chunk)
         temp_video_path = temp_video.name

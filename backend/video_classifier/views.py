@@ -46,7 +46,7 @@ def predict_video(request):
         ext = '.mp4'
 
     # Process video -> 16-frame clip
-    with tempfile.NamedTemporaryFile(mode='wb', suffix=ext, delete=False) as temp_video:
+    with tempfile.NamedTemporaryFile(mode='wb', suffix='mp4', delete=False) as temp_video:
         for chunk in video_file.chunks():
             temp_video.write(chunk)
         temp_video_path = temp_video.name

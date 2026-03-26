@@ -12,3 +12,4 @@ backend/disprover/__pycache__/
 backend/image_classifier/__pycache__/
 backend/text_classifier/__pycache__/
 backend/video_classifier/__pycache__/
+ai-disprover/node_modules/

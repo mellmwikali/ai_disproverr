@@ -20,11 +20,9 @@ const CONTENT_TYPES: { id: ContentType; label: string; desc: string }[] = [
 ];
 
 const MODELS = [
-  { id: "neural-bert",    label: "NeuralBERT",     desc: "Language perplexity analysis" },
-  { id: "vision-vit",    label: "VisionViT",      desc: "Visual artifact detection" },
-  { id: "temporal-cnn",  label: "TemporalCNN",    desc: "Video frame consistency" },
-  { id: "spectral",      label: "SpectralNet",    desc: "Frequency-domain analysis" },
-  { id: "ensemble",      label: "Ensemble v2",    desc: "Combined multi-model vote" },
+  { id: "resnet50",    label: "ResNet50",     desc: "Image classfication" },
+  { id: "r3d_18",    label: "R3D_18",      desc: "Video Classfication" },
+  { id: "distbert-base-uncased",  label: "Distilbert-base-unacased",    desc: "Text Classfication" },
 ];
 
 export default function AdminPanel({ params, onChange, onClose }: AdminPanelProps) {
@@ -90,78 +88,15 @@ export default function AdminPanel({ params, onChange, onClose }: AdminPanelProp
         <Section title="Active Detection Models" badge={`${local.enabledModels.length}/${MODELS.length}`}>
           <div className="flex flex-col gap-2">
             {MODELS.map((m) => (
-              <ToggleRow
-                key={m.id}
-                label={m.label}
-                desc={m.desc}
-                enabled={local.enabledModels.includes(m.id)}
-                onChange={() => toggleModel(m.id)}
-              />
+               <div key={m.id} className="flex flex-col">
+                <p className="font-sans text-xs text-ink-200 font-medium">{m.label}</p>
+                <p className="font-mono text-[10px] text-ink-600 truncate">{m.desc}</p>
+              </div>
             ))}
           </div>
         </Section>
 
-        {/* ── Sensitivity slider ── */}
-        <Section title="Model Sensitivity" badge={`${Math.round(local.sensitivity * 100)}%`}>
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] text-ink-500">Conservative</span>
-              <span className="font-mono text-[10px] text-ink-500">Aggressive</span>
-            </div>
-            <input
-              type="range"
-              min={0} max={1} step={0.05}
-              value={local.sensitivity}
-              onChange={(e) => {
-                setLocal({ ...local, sensitivity: parseFloat(e.target.value) });
-                setSaved(false);
-              }}
-              className="w-full accent-acid h-1 bg-white/[0.08] rounded-full cursor-pointer"
-              style={{ accentColor: "#b8ff47" }}
-            />
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] text-ink-600">Fewer false positives</span>
-              <span className="font-mono text-xs text-acid font-bold">
-                {Math.round(local.sensitivity * 100)}%
-              </span>
-            </div>
-          </div>
-        </Section>
-
-        {/* ── Threshold ── */}
-        <Section title="AI Verdict Threshold" badge={`≥ ${Math.round(local.threshold * 100)}%`}>
-          <div className="flex flex-col gap-2">
-            <p className="font-sans text-[11px] text-ink-500 leading-relaxed">
-              Minimum confidence score required to classify content as AI-generated.
-            </p>
-            <input
-              type="range"
-              min={0.3} max={0.95} step={0.05}
-              value={local.threshold}
-              onChange={(e) => {
-                setLocal({ ...local, threshold: parseFloat(e.target.value) });
-                setSaved(false);
-              }}
-              className="w-full h-1 rounded-full cursor-pointer"
-              style={{ accentColor: "#ff3b5c" }}
-            />
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] text-ink-600">More detections</span>
-              <span className="font-mono text-xs font-bold" style={{ color: "#ff3b5c" }}>
-                {Math.round(local.threshold * 100)}%
-              </span>
-            </div>
-          </div>
-        </Section>
-
-        {/* ── API Info ── */}
-        <Section title="API Configuration">
-          <div className="flex flex-col gap-1.5">
-            <InfoRow label="Endpoint" value={process.env.NEXT_PUBLIC_API_URL ?? "https://api.aidisprover.dev/v1"} />
-            <InfoRow label="Model Ver." value="disprover-v2.1.0" />
-            <InfoRow label="Rate Limit" value="100 req / hr (free tier)" />
-          </div>
-        </Section>
+       
       </div>
 
       {/* Footer save */}

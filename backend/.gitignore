@@ -4,3 +4,6 @@ disprover/__pycache__/
 image_classifier/__pycache__/
 text_classifier/__pycache__/
 video_classifier/__pycache__/
+image_classifier/migrations/__pycache__/
+text_classifier/migrations/__pycache__/
+video_classifier/migrations/__pycache__/

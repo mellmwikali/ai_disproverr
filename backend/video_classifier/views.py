@@ -35,8 +35,8 @@ set_deterministic_mode()
 MEAN = np.array([0.43216, 0.394666, 0.37645], dtype=np.float32)
 STD = np.array([0.22803, 0.22145, 0.216989], dtype=np.float32)
 
-def extract_video_clip(video_path, clip_len=16, size=112):
-	""" Extract 16-frame clips from video """
+def extract_video_clip_sequential(video_path, clip_len=16, size=112):
+	""" Extract 16-frame clips from video sequentially"""
 	cap = cv2.VideoCapture(video_path)
 	if not cap.isOpened():
 		raise Exception("OpenCV could not open video file.")
@@ -48,25 +48,49 @@ def extract_video_clip(video_path, clip_len=16, size=112):
 	if total_frames <= 0:
 		total_frames = clip_len
 
-	indices = np.linspace(0, max(0, total_frames - 1), clip_len, dtype=int)
+	target_indices = set(np.linspace(0, max(0, total_frames - 1), clip_len, dtype=int))
 
-	for i in indices:
-		cap.set(cv2.CAP_PROP_POS_FRAMES, i)
+	frames = []
+	current_frame_idx = 0
+
+	# walk through the video frame-by-frame instead of "jumping"
+	while len(frames) < clip_len:
 		ret, frame = cap.read()
-
-		if ret:
+		if not ret:
+			# If video ends early, pad with the last known frame or zeros
+			while len(frames) < clip_len:
+				frames.append((np.zeros((size, size, 3), np.float32) - MEAN) / STD)
+			break
+			
+		if current_frame_idx in target_indices:
 			frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 			frame = cv2.resize(frame, (size, size))
-			# Normalize with Mean and STD
 			frame = (frame.astype(np.float32) / 255.0 - MEAN) / STD
 			frames.append(frame)
-		else:
-			# Fallback for missing frames: use a blank frame (normalized)
-			frames.append((np.zeros((size, size, 3), np.float32) - MEAN) / STD)
-
+		
+		current_frame_idx += 1
+	
 	cap.release()
-	video_array = np.array(frames) # Shape: (T, H, W, C)
-	return torch.from_numpy(video_array).permute(3, 0, 1, 2) # Shape: (C, T, H, W)
+	video_array = np.array(frames[:clip_len])	# Shape: (T, H, W, C)
+	return torch.from_numpy(video_array).permute(3, 0, 1, 2)	# Shape: (C, T, H, W)
+
+	# for i in indices:
+	# 	cap.set(cv2.CAP_PROP_POS_FRAMES, i)
+	# 	ret, frame = cap.read()
+
+	# 	if ret:
+	# 		frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+	# 		frame = cv2.resize(frame, (size, size))
+	# 		# Normalize with Mean and STD
+	# 		frame = (frame.astype(np.float32) / 255.0 - MEAN) / STD
+	# 		frames.append(frame)
+	# 	else:
+	# 		# Fallback for missing frames: use a blank frame (normalized)
+	# 		frames.append((np.zeros((size, size, 3), np.float32) - MEAN) / STD)
+
+	# cap.release()
+	# video_array = np.array(frames) # Shape: (T, H, W, C)
+	# return torch.from_numpy(video_array).permute(3, 0, 1, 2) # Shape: (C, T, H, W)
 
 @csrf_exempt
 @api_view(['POST'])
@@ -107,15 +131,19 @@ def predict_video(request):
 				tmp.write(chunk)
 
 		# Step Five: Process video into Tensor
-		clip_tensor = extract_video_clip(temp_path, clip_len=16, size=112)
+		clip_tensor = extract_video_clip_sequential(temp_path, clip_len=16, size=112)
 
 		# Step Six: Run Inference
 		model.eval()
 		with torch.no_grad():
 			# Add batch dimension (1, C, T, H, W)
 			input_batch = clip_tensor.unsqueeze(0).to('cpu')
-			outputs = model(input_batch)
 
+			# Re-seed right before forward pass to catch any middleware interference
+			set_deterministic_mode()
+
+			outputs = model(input_batch)
+			
 			# Convert logits to probabilities
 			probs = torch.softmax(outputs, dim=1)
 			confidence, predicted = torch.max(probs, 1)
@@ -126,10 +154,10 @@ def predict_video(request):
 		return JsonResponse({
 			'success': True,
 			'filename': video_file.name,
-			'prediction': 'AI Generated' if is_ai else 'Human',
+			'prediction': 'AI Generated' if is_ai else 'Human Generated',
 			'confidence': float(confidence.item()),
 			'probabilities': {
-				'Human': float(probs[0][0].item()),
+				'Human Generated': float(probs[0][0].item()),
 				'AI Generated': float(probs[0][1].item())
 				}
 			})

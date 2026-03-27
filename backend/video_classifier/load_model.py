@@ -28,7 +28,7 @@ def load_video_model():
     model = video_models.r3d_18(weights=None)
 
     # 3. Resize the FC layer before loading weights to ensure the shapes match the binary (2-class) classifier
-    model.fc = nn.Linear(model.fc.in_feautures, 2)
+    model.fc = nn.Linear(model.fc.in_features, 2)
 
     if not model_path.exists():
         print("No pretrained weights found. Using random weights instead")
@@ -38,7 +38,7 @@ def load_video_model():
     # 4. Load pretrained weights
     print(f"Loading checkpoint from: {model_path}")
     try:
-        checkpoint = torch.load(model_path, map_locatioin='cpu')
+        checkpoint = torch.load(model_path, map_location='cpu')
         if isinstance(checkpoint, dict) and 'state_dict' in checkpoint:
             state_dict = checkpoint['state_dict']
         else:
@@ -46,7 +46,7 @@ def load_video_model():
 
         # Filter compatible weights
         model_dict = model.state_dict()
-        filtered = {k: v for k, v in state_dict.items() if k in model_dict and v.shape == model_dict[k].shap}
+        filtered = {k: v for k, v in state_dict.items() if k in model_dict and v.shape == model_dict[k].shape}
 
         missing, unexpected = model.load_state_dict(filtered, strict=False)
 
@@ -58,33 +58,3 @@ def load_video_model():
         print(f"Checkpoing load failed: {e} - using fallback (random weights)")
         model.eval()
         return model
-    """
-    if not model_path.exists():
-        print("No pretrained weights - using base R3D-18")
-        model = video_models.r3d_18(weights=None)
-        model.fc = nn.Linear(model.fc.in_features, 2)
-        model.eval()
-        return model
-
-    # Load pretrained weights
-    print("Loading checkpoint...")
-    try:
-        checkpoint = torch.load(model_path, map_location='cpu')
-        model = video_models.r3d_18(weights=None)
-
-        # Filter compatbile weights only
-        model_dict = model.state_dict()
-        filtered = {k: v for k, v in checkpoint.items() if k in model_dict and v.shape == model_dict[k].shape}
-
-        model.load_state_dict(filtered, strict=False)
-        model.fc = nn.Linear(model.fc.in_features, 2)
-        model.eval()
-        print("Pretrained model loaded successfully@!")
-        return model
-    except Exception as e:
-        print(f"Checkpoint failed: {e} - using fallback")
-        model = video_models.r3d_18(weights=None)
-        model.fc = nn.Linear(model.fc.in_features, 2)
-        model.eval()
-        return model
-    """

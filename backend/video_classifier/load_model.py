@@ -24,6 +24,41 @@ def load_video_model():
 
     print(f"Model path: {model_path} (exists: {model_path.exists()})")
 
+    # 2. Initialize the architecture
+    model = video_models.r3d_18(weights=None)
+
+    # 3. Resize the FC layer before loading weights to ensure the shapes match the binary (2-class) classifier
+    model.fc = nn.Linear(model.fc.in_feautures, 2)
+
+    if not model_path.exists():
+        print("No pretrained weights found. Using random weights instead")
+        model.eval()
+        return model
+
+    # 4. Load pretrained weights
+    print(f"Loading checkpoint from: {model_path}")
+    try:
+        checkpoint = torch.load(model_path, map_locatioin='cpu')
+        if isinstance(checkpoint, dict) and 'state_dict' in checkpoint:
+            state_dict = checkpoint['state_dict']
+        else:
+            state_dict = checkpoint
+
+        # Filter compatible weights
+        model_dict = model.state_dict()
+        filtered = {k: v for k, v in state_dict.items() if k in model_dict and v.shape == model_dict[k].shap}
+
+        missing, unexpected = model.load_state_dict(filtered, strict=False)
+
+        print(f"Weights loaded. Missing keys: {len(missing)}, Unexpected: {len(unexpected)}")
+
+        model.eval()
+        return model
+    except Exception as e:
+        print(f"Checkpoing load failed: {e} - using fallback (random weights)")
+        model.eval()
+        return model
+    """
     if not model_path.exists():
         print("No pretrained weights - using base R3D-18")
         model = video_models.r3d_18(weights=None)
@@ -52,3 +87,4 @@ def load_video_model():
         model.fc = nn.Linear(model.fc.in_features, 2)
         model.eval()
         return model
+    """

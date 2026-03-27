@@ -5,11 +5,31 @@ import torch
 import numpy as np
 import tempfile
 import os
+import random
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework.decorators import api_view, parser_classes
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.apps import apps
+
+# Implementing Standard Determinism to prevent OpenCV from giving different results everytime the model reloads
+def set_deterministic_mode(seed=42):
+    """
+	Forces all libraries to use a fixed seed and disables non-deterministic CPU/GPU optimizations
+	"""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    # These flags prevent tiny variations in floating point math
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+	# Force PyTorch to use deterministic algorithms where possible
+    if hasattr(torch, 'use_deterministic_algorithms'):
+        torch.use_deterministic_algorithms(True, warn_only=True)
+
+# Execute globally on module lod
+set_deterministic_mode()
 
 # Standard normalization constants for R3d-18
 MEAN = np.array([0.43216, 0.394666, 0.37645], dtype=np.float32)
@@ -106,11 +126,11 @@ def predict_video(request):
 		return JsonResponse({
 			'success': True,
 			'filename': video_file.name,
-			'prediction': 'AI Generated' if is_ai else 'Real',
+			'prediction': 'AI Generated' if is_ai else 'Human',
 			'confidence': float(confidence.item()),
 			'probabilities': {
-				'real': float(probs[0][0].item()),
-				'fake': float(probs[0][1].item())
+				'Human': float(probs[0][0].item()),
+				'AI Generated': float(probs[0][1].item())
 				}
 			})
 	except Exception as e:

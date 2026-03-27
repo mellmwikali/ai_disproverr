@@ -71,8 +71,8 @@ def extract_video_clip_sequential(video_path, clip_len=16, size=112):
 		current_frame_idx += 1
 	
 	cap.release()
-	video_array = np.array(frames[:clip_len])
-	return torch.from_numpy(video_array).permute(3, 0, 1, 2)
+	video_array = np.array(frames[:clip_len])	# Shape: (T, H, W, C)
+	return torch.from_numpy(video_array).permute(3, 0, 1, 2)	# Shape: (C, T, H, W)
 
 	# for i in indices:
 	# 	cap.set(cv2.CAP_PROP_POS_FRAMES, i)

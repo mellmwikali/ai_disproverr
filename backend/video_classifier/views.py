@@ -126,11 +126,11 @@ def predict_video(request):
 		return JsonResponse({
 			'success': True,
 			'filename': video_file.name,
-			'prediction': 'AI Generated' if is_ai else 'Real',
+			'prediction': 'AI Generated' if is_ai else 'Human',
 			'confidence': float(confidence.item()),
 			'probabilities': {
-				'real': float(probs[0][0].item()),
-				'fake': float(probs[0][1].item())
+				'Human': float(probs[0][0].item()),
+				'AI Generated': float(probs[0][1].item())
 				}
 			})
 	except Exception as e:

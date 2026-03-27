@@ -48,7 +48,7 @@ def extract_video_clip_sequential(video_path, clip_len=16, size=112):
 	if total_frames <= 0:
 		total_frames = clip_len
 
-	target_indices = np.linspace(0, max(0, total_frames - 1), clip_len, dtype=int)
+	target_indices = set(np.linspace(0, max(0, total_frames - 1), clip_len, dtype=int))
 
 	frames = []
 	current_frame_idx = 0
@@ -154,11 +154,11 @@ def predict_video(request):
 		return JsonResponse({
 			'success': True,
 			'filename': video_file.name,
-			'prediction': 'AI Generated' if is_ai else 'Real',
+			'prediction': 'AI Generated' if is_ai else 'Human Generated',
 			'confidence': float(confidence.item()),
 			'probabilities': {
-				'real': float(probs[0][0].item()),
-				'fake': float(probs[0][1].item())
+				'Human Generated': float(probs[0][0].item()),
+				'AI Generated': float(probs[0][1].item())
 				}
 			})
 	except Exception as e:

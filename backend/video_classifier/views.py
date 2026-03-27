@@ -154,12 +154,10 @@ def predict_video(request):
 		return JsonResponse({
 			'success': True,
 			'filename': video_file.name,
-			'prediction': 'AI Generated' if is_ai else 'Human Generated',
+			'predicted_class': predicted.item(),
+            'predicted_label': 'Human Generated' if predicted.item() == 0 else 'AI Generated',
 			'confidence': float(confidence.item()),
-			'probabilities': {
-				'Human Generated': float(probs[0][0].item()),
-				'AI Generated': float(probs[0][1].item())
-				}
+			'probabilities': probs[0].tolist()
 			})
 	except Exception as e:
 		return JsonResponse({'error': f'Inference failed: {str(e)}'}, status=500)

@@ -74,23 +74,6 @@ def extract_video_clip_sequential(video_path, clip_len=16, size=112):
 	video_array = np.array(frames[:clip_len])	# Shape: (T, H, W, C)
 	return torch.from_numpy(video_array).permute(3, 0, 1, 2)	# Shape: (C, T, H, W)
 
-	# for i in indices:
-	# 	cap.set(cv2.CAP_PROP_POS_FRAMES, i)
-	# 	ret, frame = cap.read()
-
-	# 	if ret:
-	# 		frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-	# 		frame = cv2.resize(frame, (size, size))
-	# 		# Normalize with Mean and STD
-	# 		frame = (frame.astype(np.float32) / 255.0 - MEAN) / STD
-	# 		frames.append(frame)
-	# 	else:
-	# 		# Fallback for missing frames: use a blank frame (normalized)
-	# 		frames.append((np.zeros((size, size, 3), np.float32) - MEAN) / STD)
-
-	# cap.release()
-	# video_array = np.array(frames) # Shape: (T, H, W, C)
-	# return torch.from_numpy(video_array).permute(3, 0, 1, 2) # Shape: (C, T, H, W)
 
 @csrf_exempt
 @api_view(['POST'])
@@ -154,12 +137,10 @@ def predict_video(request):
 		return JsonResponse({
 			'success': True,
 			'filename': video_file.name,
-			'prediction': 'AI Generated' if is_ai else 'Human Generated',
+			'predicted_class': predicted.item(),
+            'predicted_label': 'Human Generated' if predicted.item() == 0 else 'AI Generated',
 			'confidence': float(confidence.item()),
-			'probabilities': {
-				'Human Generated': float(probs[0][0].item()),
-				'AI Generated': float(probs[0][1].item())
-				}
+			'probabilities': probs[0].tolist()
 			})
 	except Exception as e:
 		return JsonResponse({'error': f'Inference failed: {str(e)}'}, status=500)

@@ -116,13 +116,16 @@ export default function ResultCard({ result, isLoading }: ResultCardProps) {
   <span className="font-medium text-ink-100">
     {result.overallScore}% probability
   </span>{" "}
-  {result.verdict === "human"
+  {result.verdict === "Human Generated"
     ? "this content was Human-generated."
-    : "this content was AI-generated."}
+    :result.verdict ==="AI Generated"
+    ? "this content was AI-generated."
+    :"this verdict is Uncertain."
+  }
 </p>
 
             <p className="font-mono text-[10px] text-ink-500 mt-1 uppercase tracking-wide">
-              {result.type} · {result.processingTimeMs}ms · {result.modelVersion}
+              {result.type}  · {result.modelVersion}
             </p>
           </div>
         </div>

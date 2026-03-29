@@ -14,20 +14,15 @@ function mapVerdict(rawVerdict: string | undefined): DetectionResult["verdict"] 
   switch (rawVerdict?.toLowerCase()) {
     case "human":
     case "human generated":
-      return "human";
+      return "Human Generated";
     case "ai_generated":
     case "ai generated":
-      return "ai_generated";
-    case "likely ai":
-      return "likely_ai";
-    case "likely human":
-      return "likely_human";
-    case "uncertain":
-      return "uncertain";
+      return "AI Generated";
     default:
-      return "uncertain"; // safe fallback
+      return "Uncertain"; // safe fallback
   }
 }
+
 
 /** Safe helper for array probabilities */
 function normalizeArrayProbs(probs: number[] | undefined): DetectionLabel[] {
@@ -59,7 +54,6 @@ export function normalizeTextResponse(backendRes: any): DetectionResult {
     overallScore: Math.round((backendRes.confidence ?? 0) * 100),
     labels: normalizeArrayProbs(backendRes.probabilities),
     type: "text",
-    processingTimeMs: 0,
     modelVersion: "backend-v1",
     textSnippet: backendRes.preview,
     preview: undefined,
@@ -69,6 +63,24 @@ export function normalizeTextResponse(backendRes: any): DetectionResult {
   };
 }
 
+/** Normalize text document endpoint response */
+export function normalizeTextDocResponse(backendRes: any): DetectionResult {
+  return {
+    id: crypto.randomUUID(),
+    verdict: mapVerdict(backendRes.predicted_label),
+    overallScore: Math.round((backendRes.confidence ?? 0) * 100),
+    labels: normalizeArrayProbs(backendRes.probabilities),
+    type: "textDoc",
+    modelVersion: "backend-v1",
+    textSnippet: backendRes.preview,
+    preview: undefined,
+    filename: backendRes.filename ?? "uploaded document",
+    timestamp: new Date().toISOString(),
+    warning: backendRes.warning ?? undefined,
+  };
+}
+
+
 /** Normalize image endpoint response */
 export function normalizeImageResponse(backendRes: any): DetectionResult {
   return {
@@ -77,9 +89,7 @@ export function normalizeImageResponse(backendRes: any): DetectionResult {
     overallScore: Math.round((backendRes.confidence ?? 0) * 100),
     labels: normalizeArrayProbs(backendRes.probabilities),
     type: "image",
-    processingTimeMs: 0,
     modelVersion: "backend-v1",
-    textSnippet: undefined,
     preview: undefined,
     filename: backendRes.filename ?? "uploaded image",
     timestamp: new Date().toISOString(),
@@ -97,12 +107,10 @@ export function normalizeVideoResponse(backendRes: any): DetectionResult {
       ? normalizeArrayProbs(backendRes.probabilities)
       : normalizeObjectProbs(backendRes.probabilities),
     type: "video",
-    processingTimeMs: 0,
     modelVersion: "backend-v1",
-    textSnippet: undefined,
     // FIX: use frame.png if backend didn’t provide filename
     preview: backendRes.preview ?? undefined,
-    filename: backendRes.filename ?? "frame.png",
+    filename: backendRes.filename ?? "uploaded video",
     timestamp: new Date().toISOString(),
     warning: backendRes.warning ?? undefined,
   };
@@ -115,6 +123,8 @@ export function normalizeBackendResponse(
 ): DetectionResult {
   switch (source) {
     case "text":
+      return normalizeTextResponse(backendRes);
+    case "textDoc":
       return normalizeTextResponse(backendRes);
     case "image":
       return normalizeImageResponse(backendRes);

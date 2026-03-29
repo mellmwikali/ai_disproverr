@@ -41,7 +41,7 @@ export default function Home() {
 
   /* ── Detection handler ── */
   const handleSubmit = useCallback(
-    async (content: string, filename?: string) => {
+    async (content: string, filename?: string, file?: File) => {
       setIsLoading(true);
       setResult(null);
       setErrorMsg(null);
@@ -50,6 +50,7 @@ export default function Home() {
           type: activeType,
           content,
           filename,
+          file,
           modelParams,
         });
         setResult(res);

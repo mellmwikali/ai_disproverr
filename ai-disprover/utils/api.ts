@@ -7,12 +7,13 @@
 
 import { normalizeBackendResponse } from "./normalizers";
 
-export type ContentType = "text" | "image" | "video";
+export type ContentType = "text" | "textDoc" | "image" | "video";
 
 export interface DetectionRequest {
   type: ContentType;
   content: string;
   filename?: string;
+  file?: File;
   modelParams?: ModelParams;
 }
 
@@ -31,10 +32,9 @@ export interface DetectionLabel {
 export interface DetectionResult {
   id: string;
   type: ContentType;
-  verdict: "ai_generated" | "likely_ai" | "uncertain" | "likely_human" | "human";
+  verdict: "Human Generated" | "AI Generated" | "Uncertain";
   overallScore: number;
   labels: DetectionLabel[];
-  processingTimeMs: number;
   modelVersion: string;
   timestamp: string;
   preview?: string;
@@ -71,11 +71,8 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function generateMockResult(req: DetectionRequest): DetectionResult {
   const score = Math.floor(Math.random() * 100);
   const getVerdict = (s: number): DetectionResult["verdict"] => {
-    if (s >= 85) return "ai_generated";
-    if (s >= 65) return "likely_ai";
-    if (s >= 40) return "uncertain";
-    if (s >= 20) return "likely_human";
-    return "human";
+    if (s >= 50) return "AI Generated";
+    return "Human Generated";
   };
 
   return {
@@ -84,10 +81,9 @@ function generateMockResult(req: DetectionRequest): DetectionResult {
     verdict: getVerdict(score),
     overallScore: score,
     labels: [
-      { label: "Mock", confidence: score, color: "#60a5fa" },
-      { label: "Human", confidence: 100 - score, color: "#b8ff47" },
+      { label: "AI Generated", confidence: score, color: "#60a5fa" },
+      { label: "Human Generated", confidence: 100 - score, color: "#b8ff47" },
     ],
-    processingTimeMs: Math.floor(Math.random() * 1800) + 400,
     modelVersion: "mock-v1",
     timestamp: new Date().toISOString(),
     preview: req.type !== "text" ? req.content : undefined,
@@ -115,6 +111,8 @@ function buildRequestBody(req: DetectionRequest): FormData {
   if (req.type === "text") {
     const blob = new Blob([req.content], { type: "text/plain" });
     formData.append("file", blob, req.filename ?? "input.txt");
+  } else if (req.type === "textDoc" && req.file) {
+  formData.append("file", req.file, req.filename ?? "document.txt");
   } else if (req.type === "image") {
     const blob = dataURLToBlob(req.content, "image/png");
     formData.append("file", blob, req.filename ?? "input.png");
@@ -168,7 +166,7 @@ export async function detectContent(req: DetectionRequest): Promise<DetectionRes
 
   try {
     const endpoint =
-      req.type === "text"
+      req.type === "text" || req.type === "textDoc"
         ? `${API_BASE}/api_text/detect-text/`
         : req.type === "image"
         ? `${API_BASE}/api_image/classify-image/`

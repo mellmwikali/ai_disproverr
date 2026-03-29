@@ -10,7 +10,7 @@ import { fileToBase64, formatFileSize, ACCEPTED_TYPES } from "@/utils/helpers";
 
 interface InputPanelProps {
   type: ContentType;
-  onSubmit: (content: string, filename?: string) => void;
+  onSubmit: (content: string, filename?: string, file?: File) => void;
   isLoading: boolean;
   onReset: () => void;
   hasResult: boolean;
@@ -24,7 +24,7 @@ export default function InputPanel({ type, onSubmit, isLoading, onReset, hasResu
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const acceptedMimes = type === "image" ? ACCEPTED_TYPES.image : ACCEPTED_TYPES.video;
+  const acceptedMimes = type === "image" ? ACCEPTED_TYPES.image : type === "video" ? ACCEPTED_TYPES.video : ["text/plain", "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
   const acceptStr = acceptedMimes.join(",");
 
   /** Validate and load a dropped/selected file */
@@ -40,8 +40,15 @@ export default function InputPanel({ type, onSubmit, isLoading, onReset, hasResu
         return;
       }
       setFile(f);
-      const b64 = await fileToBase64(f);
+
+      if (type === "text") {
+        const reader = new FileReader();
+        reader.onload = () => setText(reader.result as string);
+        reader.readAsText(f);
+      } else {
+        const b64 = await fileToBase64(f);
       setPreview(b64);
+      }
     },
     [acceptedMimes]
   );
@@ -68,7 +75,13 @@ export default function InputPanel({ type, onSubmit, isLoading, onReset, hasResu
     setError(null);
     if (type === "text") {
       if (!text.trim()) { setError("Please enter some text to analyze."); return; }
-      onSubmit(text.trim());
+      onSubmit(text.trim(), file?.name, file ?? undefined);
+    } else if (type === "textDoc") {
+      if (!file){
+        setError("Please upload a document first.");
+        return;
+      }
+      onSubmit(text,file.name, file); 
     } else {
       if (!file || !preview) { setError("Please upload a file first."); return; }
       onSubmit(preview, file.name);
@@ -124,6 +137,91 @@ export default function InputPanel({ type, onSubmit, isLoading, onReset, hasResu
       </div>
     );
   }
+
+ if (type === "textDoc") {
+  return (
+    <div className="flex flex-col gap-3 animate-slide-up">
+      {/* Drop zone for text documents */}
+      <div
+        onDragEnter={(e) => { e.preventDefault(); setDragActive(true); }}
+        onDragLeave={(e) => { e.preventDefault(); setDragActive(false); }}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={handleDrop}
+        onClick={() => !file && fileInputRef.current?.click()}
+        className={`
+          relative rounded-lg border-2 border-dashed transition-all duration-200 cursor-pointer
+          flex flex-col items-center justify-center gap-2 overflow-hidden
+          ${dragActive ? "border-acid bg-acid/[0.06] glow-acid" : "border-white/[0.1] hover:border-acid/40 bg-surface/60"}
+          ${file ? "cursor-default min-h-[140px]" : "min-h-[120px] py-6"}
+        `}
+      >
+        {!file ? (
+  <>
+    <p className="font-sans text-sm text-ink-300">
+      {dragActive ? "Drop to analyze" : "Drag & drop text document here"}
+    </p>
+    <p className="font-mono text-[10px] text-ink-500 uppercase tracking-wider">
+      TXT · DOC · DOCX · PDF · max 50MB
+    </p>
+    <button
+      onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
+      className="mt-1 px-4 py-1.5 rounded-md border border-acid/30 text-acid font-mono
+        text-[11px] uppercase tracking-wider hover:bg-acid/10 transition-colors"
+    >
+      Browse files
+    </button>
+  </>
+) : (
+  <div className="flex items-center gap-2 px-3 py-2 bg-ink-800/40 border-t border-white/[0.06] rounded">
+    <span className="font-mono text-[10px] text-acid">DOC</span>
+    <span className="font-sans text-xs text-ink-200 truncate flex-1">{file.name}</span>
+    <span className="font-mono text-[10px] text-ink-500">{formatFileSize(file.size)}</span>
+    <button
+      onClick={(e) => { e.stopPropagation(); handleReset(); }}
+      className="ml-2 px-2 py-0.5 rounded bg-ink-900/80 border border-white/10 text-ink-300 hover:text-signal-red hover:border-signal-red transition-colors text-xs"
+    >
+      ✕
+    </button>
+  </div>
+)}
+
+      </div>
+
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".txt,.doc,.docx,.pdf"
+        disabled={isLoading}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) {
+            setFile(f);
+            // For plain text/markdown, preview content
+            if (f.type === "text/plain" || f.type === "text/markdown") {
+              const reader = new FileReader();
+              reader.onload = () => setText(reader.result as string);
+              reader.readAsText(f);
+            }
+          }
+        }}
+        className="hidden"
+      />
+
+      {error && <ErrorBanner message={error} />}
+
+      <ActionRow
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        isLoading={isLoading}
+        canSubmit={!!file}
+        hasResult={hasResult}
+        label="Analyze Document"
+      />
+    </div>
+  );
+}
+
 
   /* ── File (image / video) mode ── */
   return (

@@ -35,7 +35,7 @@ def classify_text_api(request):
         return JsonResponse({"error": "No file provided"}, status=400)
 
     # Validate MIME type (text files only)
-    allowed_mimes = ['text/plain', 'text/markdown', 'application/pdf']
+    allowed_mimes = ['text/plain', 'text/markdown', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
     if file_obj.content_type not in allowed_mimes:
         return JsonResponse({
             "error": f"Invalid MIME type: {file_obj.content_type}. Expected: {allowed_mimes}"

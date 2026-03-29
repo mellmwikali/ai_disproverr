@@ -6,18 +6,20 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:ext": "next build && node scripts/fix-extension.js",
     "start": "next start",
     "export": "next build && next export",
     "lint": "next lint"
   },
   "dependencies": {
+    "lucide-react": "^0.383.0",
     "next": "14.2.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^2.12.7",
-    "lucide-react": "^0.383.0"
+    "recharts": "^2.12.7"
   },
   "devDependencies": {
+    "@types/chrome": "^0.1.38",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",

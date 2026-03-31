@@ -4,6 +4,7 @@ import torch
 from django.http import JsonResponse, HttpResponseBadRequest
 import json
 from docx import Document
+import fitz
 from .load_models import tokenizer, model, device, LABEL_NAMES, MAX_LENGTH, load_model
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework.decorators import api_view, parser_classes
@@ -70,12 +71,19 @@ def classify_text_api(request):
                 if os.path.exists(temp_docx_path):
                     os.unlink(temp_docx_path)
 
+        elif 'pdf' in file_obj.content_type or file_obj.name.lower().endswith('.pdf'):
+            file_obj.seek(0)
+            pdf_bytes = file_obj.read()
+            pdf_doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+            content = ""
+            for page in pdf_doc:
+                content += page.get_text()
+            pdf_doc.close()
+
         else:
             # Read file content
-            if hasattr(file_obj, 'read'):   # uploadedFile
-                content = file_obj.read().decode('utf-8', errors='ignore')
-            else:
-                content = file_obj  # fallback for raw content
+            file_obj.seek(0)
+            content = file_obj.read().decode('utf-8', errors='ignore')
         
         if not content.strip():
             return JsonResponse({"error": "Empty file"}, status=400)

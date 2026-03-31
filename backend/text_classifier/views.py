@@ -58,13 +58,13 @@ def classify_text_api(request):
                 for chunk in file_obj.chunks():
                     temp_docx.write(chunk)
                 temp_docx_path = temp_docx.name
+                temp_docx.flush()
 
-            try:
                 doc = Document(temp_docx_path)
                 content = '\n'.join([para.text for para in doc.paragraphs if para.text.strip()])
-            finally:
-                if os.path.exists(temp_docx_path):
-                    os.unlink(temp_docx_path)
+
+            if os.path.exists(temp_docx_path):
+                os.unlink(temp_docx_path)
 
         else:
             # Read file content

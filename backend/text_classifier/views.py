@@ -41,7 +41,8 @@ def classify_text_api(request):
             'text/markdown',
             'application/pdf',
             'application/msword',
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/octet-stream'
         ]
 
     if file_obj.content_type not in allowed_mimes:
@@ -54,17 +55,20 @@ def classify_text_api(request):
 
         if ('wordprocessingml.document' in file_obj.content_type or
             file_obj.name.lower().endswith(('.docx', '.doc'))):
-            with tempfile.NamedTemporaryFile(suffix='.docx', delete=False) as temp_docx:
-                for chunk in file_obj.chunks():
-                    temp_docx.write(chunk)
-                temp_docx_path = temp_docx.name
-                temp_docx.flush()
+            temp_docx_path = None
+            try:
+                with tempfile.NamedTemporaryFile(suffix='.docx', delete=False) as temp_docx:
+                    for chunk in file_obj.chunks():
+                        temp_docx.write(chunk)
+                    
+                    temp_docx_path = temp_docx.name
+                    temp_docx.flush()
 
-                doc = Document(temp_docx_path)
-                content = '\n'.join([para.text for para in doc.paragraphs if para.text.strip()])
-
-            if os.path.exists(temp_docx_path):
-                os.unlink(temp_docx_path)
+                    doc = Document(temp_docx_path)
+                    content = '\n'.join([para.text for para in doc.paragraphs if para.text.strip()])
+            finally:
+                if os.path.exists(temp_docx_path):
+                    os.unlink(temp_docx_path)
 
         else:
             # Read file content

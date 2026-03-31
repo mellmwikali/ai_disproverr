@@ -13,6 +13,7 @@ interface NavBarProps {
 
 const TABS: { id: ContentType; label: string; icon: string }[] = [
   { id: "text",  label: "Text",  icon: "T" },
+  { id: "textDoc",  label: "TextDoc",  icon: "TDOC" },
   { id: "image", label: "Image", icon: "◻" },
   { id: "video", label: "Video", icon: "▷" },
 ];

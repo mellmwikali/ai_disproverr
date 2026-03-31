@@ -27,36 +27,25 @@ export const VERDICT_META: Record<
   DetectionResult["verdict"],
   { label: string; color: string; bg: string; emoji: string }
 > = {
-  ai_generated: {
+  "AI Generated": {
     label: "AI Generated",
     color: "#ff3b5c",
     bg: "#ff3b5c18",
     emoji: "🤖",
   },
-  likely_ai: {
-    label: "Likely AI",
-    color: "#ffb340",
-    bg: "#ffb34018",
-    emoji: "⚠️",
+  "Human Generated": {
+    label: "Human",
+    color: "#34d399",
+    bg: "#34d39918",
+    emoji: "👤", 
   },
-  uncertain: {
+  Uncertain: {
     label: "Uncertain",
     color: "#60a5fa",
     bg: "#60a5fa18",
     emoji: "❓",
   },
-  likely_human: {
-    label: "Likely Human",
-    color: "#b8ff47",
-    bg: "#b8ff4718",
-    emoji: "🙂",
-  },
-  human: {
-    label: "Human",
-    color: "#34d399",
-    bg: "#34d39918",
-    emoji: "👤", // swapped from ✅ to keep consistency
-  },
+  
 };
 
 /** Score gradient color */
@@ -76,4 +65,12 @@ export const clamp = (val: number, min: number, max: number) =>
 export const ACCEPTED_TYPES = {
   image: ["image/jpeg", "image/png", "image/webp", "image/gif"],
   video: ["video/mp4", "video/webm", "video/quicktime", "video/x-matroska",],
+  textDoc: [
+  "text/plain",
+  "text/markdown",
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+],
+
 };

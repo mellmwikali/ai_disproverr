@@ -1,3 +1,7 @@
+"""
+This module contains the code for loading the pretrained VideoMAE model for Deepfake detection
+"""
+
 import torch
 from transformers import VideoMAEForVideoClassification, VideoMAEImageProcessor
 from pathlib import Path

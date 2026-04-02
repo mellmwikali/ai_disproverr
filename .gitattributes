@@ -4,5 +4,5 @@ backend/final_models/video_model/VideoMAE_deepfake_video_model_folder/ filter=lf
 backend/final_models/video_model/VideoMAE_finetuned_deepfake/ filter=lfs diff=lfs merge=lfs -text
 backend/final_models/video_model/backup/ filter=lfs diff=lfs merge=lfs -text
 backend/final_models filter=lfs diff=lfs merge=lfs -text
-backend/final_models/video_model/VideoMAE_finetuned_deepfake/model.safetensors filter=lfs diff=lfs merge=lfs -text
 backend/final_models/video_model/backup/best_model_iteration05.pth filter=lfs diff=lfs merge=lfs -text
+backend/final_models/video_model/VideoMAE_finetuned_deepfake/model.safetensors filter=lfs diff=lfs merge=lfs -text

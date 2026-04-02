@@ -2,9 +2,9 @@
 This module defines the video classification endpoint for the VideoMAE model
 The model's prediction labels, classes, and probabilities have been flipped
 Mapping Logic :
-    - Model Internals: 0 (deepfake), 1 (real)
-    - API output: 1 (AI Generated), 0 (Human Generated)
-    - Probability Array: [idx_0: Human, idx_1: AI]
+	- Model Internals: 0 (deepfake), 1 (real)
+	- API output: 1 (AI Generated), 0 (Human Generated)
+	- Probability Array: [idx_0: Human, idx_1: AI]
 """
 
 import cv2
@@ -20,16 +20,16 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from django.apps import apps
 
 def set_deterministic_mode(seed=42):
-    """
-    This function ensures consistent results across different runs by fixing seeds
-    and disabling non-deterministic GPU/CPU optimizations
+	"""
+	This function ensures consistent results across different runs by fixing seeds
+	and disabling non-deterministic GPU/CPU optimizations
 
-    Parameters:
-        seed: The integer seed used to initialize random state. Default is 42
+	Parameters:
+		seed: The integer seed used to initialize random state. Default is 42
 
-    Returns:
-        None
-    """
+	Returns:
+		None
+	"""
 	random.seed(seed)
 	np.random.seed(seed)
 	torch.manual_seed(seed)
@@ -45,20 +45,20 @@ def set_deterministic_mode(seed=42):
 set_deterministic_mode()
 
 def extract_video_clip_sequential(video_path, processor, clip_len=32):
-    """
-    This function extracts 32 frames from a video and prepares the tensor for
-    the VideoMAE model
+	"""
+	This function extracts 32 frames from a video and prepares the tensor for
+	the VideoMAE model
 
-    Parameters:
-        video_path - The absolute file system path to the temporary video file
-        processor - The huggingface processor used for resizing (224x224),
-                    rescaling (1/255), and ImageNet normalization
-        clip_len - The number of frames required by the model. Default is 32
+	Parameters:
+		video_path - The absolute file system path to the temporary video file
+		processor - The huggingface processor used for resizing (224x224),
+					rescaling (1/255), and ImageNet normalization
+		clip_len - The number of frames required by the model. Default is 32
 
-    Returns:
-        torch.Tensor: A 5D tensor of shape (1, clip_len, 3, 224, 224) representing
-                      the processed video clip
-    """
+	Returns:
+		torch.Tensor: A 5D tensor of shape (1, clip_len, 3, 224, 224) representing
+					  the processed video clip
+	"""
 	cap = cv2.VideoCapture(video_path)
 	if not cap.isOpened():
 		raise Exception("OpenCV could not open video file.")
@@ -98,25 +98,25 @@ def extract_video_clip_sequential(video_path, processor, clip_len=32):
 @api_view(["POST"])
 @parser_classes([MultiPartParser, FormParser])
 def predict_video(request):
-    """
-    API endpoint that accepts a video upload and returns a deefake prediction
+	"""
+	API endpoint that accepts a video upload and returns a deefake prediction
 
-    It handles model retrieval from Django apps, temporary file storage, inference
-    execution, and the label/probability "Full flip" mapping.
+	It handles model retrieval from Django apps, temporary file storage, inference
+	execution, and the label/probability "Full flip" mapping.
 
-    Args:
-        request (HttpRequest): Django's request object containing the Multipart
-                               video file in request.FILES['file']
+	Args:
+		request (HttpRequest): Django's request object containing the Multipart
+							   video file in request.FILES['file']
 
-    Returns:
-        JsonResponse: A JSON object containing:
-            - success (bool): True if processing completed
-            - filename (str): The name of the analyzed file
-            - predicted_class (int): 1 for AI, 0 for human
-            - predicted_label (str): "AI Generated" or "Human Generated"
-            - confidence (float): Probability of the winning class
-            - probabilities (list) [Human_score, AI_score]
-    """
+	Returns:
+		JsonResponse: A JSON object containing:
+			- success (bool): True if processing completed
+			- filename (str): The name of the analyzed file
+			- predicted_class (int): 1 for AI, 0 for human
+			- predicted_label (str): "AI Generated" or "Human Generated"
+			- confidence (float): Probability of the winning class
+			- probabilities (list) [Human_score, AI_score]
+	"""
 	try:
 		app_config = apps.get_app_config('video_classifier')
 		model = app_config.model

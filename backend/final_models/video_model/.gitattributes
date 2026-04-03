@@ -1,0 +1,1 @@
+VideoMAE_deepfake_video_model_folder/model.safetensors filter=lfs diff=lfs merge=lfs -text

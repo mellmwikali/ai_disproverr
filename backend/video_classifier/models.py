@@ -12,7 +12,7 @@ from django.core.validators import FileExtensionValidator
 # Create your models here.
 class VideoBaselineModel(models.Model):
     """Uneditable video baseline - shows original .pth hyperparameters"""
-    name = models.CharField(max_length=100, default="VideoMAE-Large Baseline")
+    name = models.CharField(max_length=100, default="VideoMAE Baseline")
     model_path = models.CharField(max_length=200)
     config_path = models.CharField(max_length=200)
     preprocessor_path = models.CharField(max_length=200, blank=True)

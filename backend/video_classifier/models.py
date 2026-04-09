@@ -12,15 +12,19 @@ from django.core.validators import FileExtensionValidator
 # Create your models here.
 class VideoBaselineModel(models.Model):
     """Uneditable video baseline - shows original .pth hyperparameters"""
-    name = models.CharField(max_length=100, default="Video Baseline")
+    name = models.CharField(max_length=100, default="VideoMAE Baseline")
     model_path = models.CharField(max_length=200)
     config_path = models.CharField(max_length=200)
+    preprocessor_path = models.CharField(max_length=200, blank=True)
 
     def save(self, *args, **kwargs):
         if not self.pk:
             BASE_DIR = Path(__file__).resolve().parents[1]
-            self.model_path = str(BASE_DIR / "final_models" / "video_model" /"best_model_iteration05.pth")
-            self.config_path = str(BASE_DIR / "final_models" / "video_model" / "config.json")
+            model_dir = BASE_DIR / "final_models" / "video_model"
+            self.model_path = str(model_dir /"model.safetensors")
+            self.config_path = str(model_dir / "config.json")
+            self.preprocessor_path = str(model_dir / "preprocessor_config.json")
+
         super().save(*args, **kwargs)
     
     def __str__(self):

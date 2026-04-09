@@ -30,6 +30,19 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
+// ── Message listener ──────────────────────────────────────────────────────────
+// Injected page scripts can't reliably trigger storage.onChanged in the iframe.
+// So all storage writes are routed through the service worker via sendMessage.
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === "storePendingAnalysis") {
+    chrome.storage.session
+      .set({ pendingAnalysis: message.payload })
+      .then(() => sendResponse({ ok: true }));
+    return true; // keep message channel open for async response
+  }
+});
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /** Returns true if the extension cannot inject scripts into this URL */
@@ -62,8 +75,6 @@ async function runInPage(tabId, func, args = []) {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (!tab?.id) return;
 
-  // Block injection on restricted pages.
-  // info.pageUrl is available without the "tabs" permission.
   const pageUrl = info.pageUrl ?? tab.url ?? "";
   if (isRestrictedUrl(pageUrl)) {
     console.warn("[AI Disprover] Cannot inject on restricted page:", pageUrl);
@@ -88,18 +99,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
           filename: "image",
         });
       } else {
-        // Show overlay first, then fetch (popup listens via onChanged)
         await runInPage(tab.id, injectOverlay, [popupUrl]);
         runInPage(tab.id, fetchAndStoreImage, [srcUrl]); // no await — intentional
-        return; // overlay already injected above
+        return;
       }
       await runInPage(tab.id, injectOverlay, [popupUrl]);
     } else if (info.menuItemId === "analyze-video") {
       const srcUrl = info.srcUrl ?? "";
-      // Show overlay FIRST so popup is already listening via storage.onChanged
-      // before the (potentially slow) video fetch completes
       await runInPage(tab.id, injectOverlay, [popupUrl]);
-      // Fetch and store in background — popup will react via onChanged listener
       runInPage(tab.id, captureVideoFromPage, [srcUrl]); // no await — intentional
     }
   } catch (err) {
@@ -109,17 +116,11 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 // ── Injected functions (run inside page context) ──────────────────────────────
 
-/**
- * Injects a floating iframe overlay into the current page.
- * The iframe loads the extension popup page directly — no new tab opened.
- */
 function injectOverlay(popupUrl) {
   const OVERLAY_ID = "ai-disprover-overlay";
 
-  // Remove any existing overlay
   document.getElementById(OVERLAY_ID)?.remove();
 
-  // ── Backdrop ──
   const backdrop = document.createElement("div");
   backdrop.id = OVERLAY_ID;
   Object.assign(backdrop.style, {
@@ -135,7 +136,6 @@ function injectOverlay(popupUrl) {
     fontFamily: "sans-serif",
   });
 
-  // ── Card wrapper ──
   const card = document.createElement("div");
   Object.assign(card.style, {
     position: "relative",
@@ -148,7 +148,6 @@ function injectOverlay(popupUrl) {
     animation: "aidisprover-pop 0.2s cubic-bezier(0.34,1.56,0.64,1) forwards",
   });
 
-  // ── Keyframe animation injected once ──
   if (!document.getElementById("ai-disprover-styles")) {
     const style = document.createElement("style");
     style.id = "ai-disprover-styles";
@@ -161,7 +160,6 @@ function injectOverlay(popupUrl) {
     document.head.appendChild(style);
   }
 
-  // ── Close button ──
   const closeBtn = document.createElement("button");
   closeBtn.textContent = "✕";
   Object.assign(closeBtn.style, {
@@ -201,7 +199,6 @@ function injectOverlay(popupUrl) {
 
   closeBtn.addEventListener("click", close);
 
-  // ── iframe ──
   const iframe = document.createElement("iframe");
   iframe.src = popupUrl;
   iframe.allow = "autoplay";
@@ -212,13 +209,11 @@ function injectOverlay(popupUrl) {
     display: "block",
   });
 
-  // ── Escape key handler ──
   const onKeyDown = (e) => {
     if (e.key === "Escape") close();
   };
   document.addEventListener("keydown", onKeyDown);
 
-  // ── Click outside to close ──
   backdrop.addEventListener("click", (e) => {
     if (e.target === backdrop) close();
   });
@@ -240,12 +235,14 @@ async function fetchAndStoreImage(srcUrl) {
       reader.readAsDataURL(blob);
     });
     const filename = srcUrl.split("/").pop()?.split("?")[0] ?? "image";
-    await chrome.storage.session.set({
-      pendingAnalysis: { type: "image", content: b64, filename },
+    await chrome.runtime.sendMessage({
+      type: "storePendingAnalysis",
+      payload: { type: "image", content: b64, filename },
     });
   } catch (e) {
-    await chrome.storage.session.set({
-      pendingAnalysis: {
+    await chrome.runtime.sendMessage({
+      type: "storePendingAnalysis",
+      payload: {
         type: "image",
         content: "",
         filename: "image",
@@ -263,8 +260,9 @@ async function captureVideoFromPage(hintSrcUrl) {
       videos[0];
 
     if (!video) {
-      await chrome.storage.session.set({
-        pendingAnalysis: {
+      await chrome.runtime.sendMessage({
+        type: "storePendingAnalysis",
+        payload: {
           type: "video",
           content: "",
           filename: "video",
@@ -275,51 +273,78 @@ async function captureVideoFromPage(hintSrcUrl) {
     }
 
     const src = video.currentSrc || video.src || hintSrcUrl;
-    let b64;
-    let filename;
 
-    try {
-      // Try fetching the full file first
-      const res = await fetch(src);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
-
-      const mimeType = blob.type || "video/mp4";
-      const allowed = [
-        "video/mp4",
-        "video/webm",
-        "video/quicktime",
-        "video/x-msvideo",
-      ];
-
-      if (!allowed.includes(mimeType))
-        throw new Error(`Unsupported format "${mimeType}"`);
-
-      b64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
+    if (src.startsWith("blob:") || src.startsWith("mediasource:")) {
+      await chrome.runtime.sendMessage({
+        type: "storePendingAnalysis",
+        payload: {
+          type: "video",
+          content: "",
+          filename: "video",
+          error:
+            "This video uses streaming (YouTube, Vimeo, etc.) and cannot be captured directly. Try downloading the video file and uploading it via the main app.",
+        },
       });
-
-      filename = src.split("/").pop()?.split("?")[0] ?? "video.mp4";
-    } catch (fetchErr) {
-      // Fallback: snapshot current frame
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      b64 = canvas.toDataURL("image/png");
-      filename = "frame.png";
+      return;
     }
 
-    await chrome.storage.session.set({
-      pendingAnalysis: { type: "video", content: b64, filename },
+    let res;
+    try {
+      res = await fetch(src);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch (fetchErr) {
+      await chrome.runtime.sendMessage({
+        type: "storePendingAnalysis",
+        payload: {
+          type: "video",
+          content: "",
+          filename: "video",
+          error:
+            "This video cannot be captured directly (likely a streaming or protected source). Try downloading the video file and uploading it via the main app.",
+        },
+      });
+      return;
+    }
+
+    const blob = await res.blob();
+    const mimeType = blob.type || "video/mp4";
+    const allowed = [
+      "video/mp4",
+      "video/webm",
+      "video/quicktime",
+      "video/x-msvideo",
+    ];
+
+    if (!allowed.includes(mimeType)) {
+      await chrome.runtime.sendMessage({
+        type: "storePendingAnalysis",
+        payload: {
+          type: "video",
+          content: "",
+          filename: "video",
+          error: `Unsupported video format "${mimeType}". Supported: MP4, WebM, MOV, AVI.`,
+        },
+      });
+      return;
+    }
+
+    const b64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+
+    const filename = src.split("/").pop()?.split("?")[0] ?? "video.mp4";
+
+    await chrome.runtime.sendMessage({
+      type: "storePendingAnalysis",
+      payload: { type: "video", content: b64, filename },
     });
   } catch (e) {
-    await chrome.storage.session.set({
-      pendingAnalysis: {
+    await chrome.runtime.sendMessage({
+      type: "storePendingAnalysis",
+      payload: {
         type: "video",
         content: "",
         filename: "video",

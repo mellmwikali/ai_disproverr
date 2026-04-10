@@ -1,11 +1,17 @@
 /** @type {import('next').NextConfig} */
+
+const isExtensionBuild = process.env.BUILD_TARGET === "extension";
+
 const nextConfig = {
   reactStrictMode: true,
   output: "export",
   trailingSlash: true,
   images: { unoptimized: true },
-  distDir: "extension/popup",
-  assetPrefix: "./",
+
+  ...(isExtensionBuild && {
+    distDir: "extension/popup",
+    assetPrefix: "./",
+  }),
 };
 
 module.exports = nextConfig;

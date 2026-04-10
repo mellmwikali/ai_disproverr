@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:ext": "next build && node scripts/fix-extension.js",
+    "build:ext": "cross-env BUILD_TARGET=extension next build && node scripts/fix-extension.js",
     "start": "next start",
     "export": "next build && next export",
     "lint": "next lint"
@@ -16,7 +16,8 @@
     "next": "14.2.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^2.12.7"
+    "recharts": "^2.12.7",
+    "cross-env": "^7.0.3"
   },
   "devDependencies": {
     "@types/chrome": "^0.1.38",

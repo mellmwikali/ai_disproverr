@@ -8,6 +8,7 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
+        syne: ['Syne', 'sans-serif'],
         mono: ["'DM Mono'", "monospace"],
         sans: ["'DM Sans'", "sans-serif"],
         display: ["'Space Grotesk'", "sans-serif"],

@@ -17,7 +17,7 @@ npm run dev
 # → http://localhost:3000
 
 # 4. Build for production / extension
-npm run build
+npm run build:ext
 # Static output lands in /extension — load this folder as an unpacked Chrome extension
 ```
 
@@ -175,7 +175,7 @@ Falls back to realistic mock data.
 
 ```bash
 # Build static output
-npm run build
+npm run build:ext
 # Files are exported to /out
 
 # Load in Chrome:
@@ -185,14 +185,6 @@ npm run build
 ```
 
 The popup renders at 480px wide — optimized for standard extension popup dimensions.
-
----
-
-## Environment Variables
-
-| Variable              | Default                          | Description          |
-| --------------------- | -------------------------------- | -------------------- |
-| `NEXT_PUBLIC_API_URL` | `https://api.aidisprover.dev/v1` | Backend API base URL |
 
 ---
 

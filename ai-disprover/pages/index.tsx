@@ -1,7 +1,6 @@
 /**
  * pages/landing.tsx
  * AI Disprover marketing landing page — rebuilt with Tailwind CSS.
- * No inline <style> blocks. No hydration errors.
  */
 
 import React, { useEffect, useRef, useState } from "react";
@@ -128,7 +127,7 @@ const HOW_IT_WORKS = [
   {
     step: "02",
     title: "Model inference",
-    desc: "Our ensemble of fine-tuned models — NeuralBERT, VisionViT, TemporalCNN — run in parallel against the content.",
+    desc: "Our ensemble of fine-tuned models — ResNet50, R3D_18, Distilbert-base-unacased — run in parallel against the content.",
   },
   {
     step: "03",

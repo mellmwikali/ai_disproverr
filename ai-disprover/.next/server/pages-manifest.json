@@ -1,7 +1,1 @@
-{
-  "/_app": "pages/_app.js",
-  "/_error": "pages/_error.js",
-  "/_document": "pages/_document.js",
-  "/": "pages/index.js",
-  "/app": "pages/app.js"
-}
+{"/_app":"pages/_app.js","/_document":"pages/_document.js","/app":"pages/app.html","/":"pages/index.html","/_error":"pages/_error.js","/popup":"pages/popup.html","/404":"pages/404.html"}

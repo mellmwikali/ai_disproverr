@@ -109,11 +109,13 @@ function normalizeVideoResponse(
   const aiScore = extractAiScore(labels, raw.confidence);
   const verdict = mapVerdict(raw.prediction as string | undefined, aiScore);
 
+  const overallScore = labels[0]?.confidence ?? aiScore;
+
   return {
     id:           crypto.randomUUID(),
     type:         "video",
     verdict,
-    overallScore: aiScore,
+    overallScore,
     labels,
     modelVersion: String(raw.model_version ?? "backend-v1"),
     timestamp:    new Date().toISOString(),
@@ -164,11 +166,13 @@ function normalizeTextResponse(
     aiScore
   );
 
+  const overallScore = labels[0]?.confidence ?? aiScore;
+
   return {
     id:           crypto.randomUUID(),
     type:         "text",
     verdict,
-    overallScore: aiScore,
+    overallScore,
     labels,
     modelVersion: String(raw.model_version ?? "backend-v1"),
     timestamp:    new Date().toISOString(),

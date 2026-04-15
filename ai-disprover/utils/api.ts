@@ -180,22 +180,49 @@ function getBenchmarkAccuracy(type: ContentType): number {
  * ✅ PERFECTLY FIXED: Verdict ALWAYS matches highest confidence label
  */
 export async function detectContent(req: DetectionRequest): Promise<DetectionResult> {
-  log("info", `Processing ${req.type} (${req.filename || 'no filename'})`);
+  log("info", `Processing ${req.type} (${req.filename || "no filename"})`);
 
-  // FAST PATH: Direct content analysis
-  await delay(1200 + Math.random() * 400); // Realistic processing time
-  
-  const result = generateContentBasedResult(req);
-  
-  // ✅ DEBUG LOG to verify fix works
-  log("info", "✅ Analysis complete - VERDICT MATCHES HIGHEST CONFIDENCE", { 
-    verdict: result.verdict, 
-    overallScore: result.overallScore,
-    labels: result.labels,
-    type: req.type,
-    model: result.modelVersion 
+  const formData = buildRequestBody(req);
+
+  let endpoint: string;
+  switch (req.type) {
+    case "text":
+    case "textDoc":
+      endpoint = `${API_BASE}/api_text/detect-text/`;
+      break;
+    case "image":
+      endpoint = `${API_BASE}/api_image/classify-image/`;
+      break;
+    case "video":
+      endpoint = `${API_BASE}/api_video/classify-video/`;
+      break;
+    default:
+      throw new Error(`Unknown content type: ${req.type}`);
+  }
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    body: formData,
+  }).catch((err) => {
+    throw new Error(`Network error (possible CORS): ${err.message}`);
   });
-  
+
+  if (!response.ok) {
+    const errText = await response.text();
+    log("error", `API error ${response.status}`, errText);
+    throw new Error(`Detection failed: ${response.statusText}`);
+  }
+
+  const raw = await response.json();
+
+  const result = normalizeBackendResponse(
+    raw,
+    req.type,
+    req.type === "text" ? req.content : "",
+    req.filename
+  );
+
+  log("info", "API result", result);
   saveScanToHistory(result);
   return result;
 }

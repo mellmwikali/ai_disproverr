@@ -135,11 +135,13 @@ function normalizeImageResponse(
     aiScore
   );
 
+  const overallScore = labels[0]?.confidence ?? aiScore; // ✅ winning label
+
   return {
     id:           crypto.randomUUID(),
     type:         "image",
     verdict,
-    overallScore: aiScore,
+    overallScore, // ✅ fixed
     labels,
     modelVersion: String(raw.model_version ?? "backend-v1"),
     timestamp:    new Date().toISOString(),

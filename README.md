@@ -4,11 +4,7 @@
 > AI Disprover is a web-plugin project that utilizes Machine Learning models to detect different media types as either AI-generated or Non-AI generated content.
 >
 > The demo for the extension is depicted in the video below.
-> 
-
-https://github.com/user-attachments/assets/2effc928-6c6c-4d67-972c-55d1947dfdaf
-
-
+> https://github.com/user-attachments/assets/2effc928-6c6c-4d67-972c-55d1947dfdaf
 > 
 > The supported media types include:
 > 1. Text. The supported text formats include:
